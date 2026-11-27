@@ -2,197 +2,211 @@
 
 ## Context
 
-See `proposal.md` for the motivation. Current state that shapes the approach:
+See `proposal.md` for the motivation and scope. Facts that shape the approach:
 
-- The engine (`repos/agent-skills/dapr-docs-translation`: `tr.mjs`, `statectl.mjs`, `check-translation.mjs`) already provides `scan`, `next`, `check`, `finalize`, `fail`, a run lock and an append-only ledger. It allows one lock holder; workers act as the engine's "subagent" and must not write state.
-- `.hagicode/prompts/v1.19-quota-translation-{master,worker}.md` (master v1.7) already implement the rolling pool of at most 5 workers with two documents each, serial finalize, archive-after-confirm, a Super Commit local commit and a drain mode. They are hand-written, v1.19 only, and hard-code the project ID, hero IDs, paths and branch.
-- `.hagicode/plans/` holds two byte-identical plan files for v1.19 (schedule mode `quotaReset`, window `claudeFiveHour`, `minRemainingPercent: 30`, `maxMinutesBeforeReset: 60`).
-- `repos/agent-skills` must use Node built-ins only and carry no repository facts. The mono root already depends on `js-yaml` and resolves versions through `scripts/lib/default-version.mjs` and `.hagicode/monospecs.yaml`.
-- `repos/v1.17_zh` already has `translations/` (profile, release config, state), so a historical plan needs no bootstrap.
-- `incremental-translation-run` describes the single-session skill, which commits only `translations/` and `translated_content/` with `git commit -- <path>`. The scheduled flow commits through the HAGI Code commit session and may place synced `data/` in a separate commit. The two flows differ on purpose; see decision D5.
+- `repos/dapr-cn-site` is an Astro 7 site (public origin `https://cn.dapr.io`), Node 24, pnpm. Its tests run with `node --test tests/*.test.mjs tests/*.test.ts`, and `pnpm run verify` builds the site, then checks URL parity and content (front matter, authors, links, local images, ASCII URLs and anchors). It already depends on `yaml`.
+- Official adapted pages live in `src/content/site/*.md` (`title`, `description`, optional `intro`, required `source`); the README says they are "a source snapshot, not an automatic sync", pinned to `dapr/website` `460d369`. Translated blog posts live in `src/content/post/<folder>/index.md`, titled "[译]…", tagged "博客翻译", with a blockquote naming the original; `authors` must reference an existing profile.
+- `dapr/website` `content/` currently holds exactly 12 Markdown files, the same twelve pages. `blog.dapr.io` serves RSS at `/index.xml` and a sitemap at `/sitemap.xml` with 67 `/posts/` URLs. Neither source is a checkout in this workspace.
+- The docs flow's `.hagicode/plans/v1.19-quota-translation.yaml` and `.hagicode/prompts/v1.19-quota-translation-*.md` show the HAGI plan shape (payload, targets with `accessType`, `schedule`, `agentPool`) and the Super Commit local-commit pattern. They must not change.
+- The docs glossary is at `repos/v1.19_zh/translations/locales/zh-CN/glossary/glossary.json` (with `style.md`); it already records terms kept in English by decision.
+- Guarded operations (`AGENTS.md`): pushes, branches and PRs are never part of an unattended run.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- One config and shared templates produce every plan and prompt; adding a version or backlog is a config entry.
-- A read-only check makes an unsafe or drifted plan fail before a schedule runs it.
-- The parallel contract has one written source in the engine docs and one set of specs.
-- Worker output quality rules are stated once and reach every worker prompt.
+- A scheduled session translates the next few official items, and the result is verified by the site's own checks before it is committed.
+- What is translated, and from which source hash, is recorded in one manifest.
+- Backlog is ordered: new, then changed, then older untranslated.
+- A failed run leaves the content tree as it found it.
 
 **Non-Goals:**
-- No change to the engine's state model, `profile.yaml` content or glossary data.
-- No creation or editing of HAGI Code schedules on the server; the generator writes plan files only, and loading them is the operator's step.
-- No translation of dated blog posts or site pages, and no edit of the site repositories.
-- No new quota logic: the plan's `schedule` decides when a run starts.
+- No change to the docs-version translation flow, its skills, plans or prompts.
+- No parallel worker pool: the backlog is small (a handful of articles per run), so one sequential session is simpler and avoids a lock protocol between sessions.
+- No translation of homepage data, artwork, navigation or legal pages; no menu or route edits.
+- No publishing: the run never pushes, opens a PR or deploys.
+- No automatic discovery of official sources other than `dapr/website` and `blog.dapr.io`.
 
 ## Decisions
 
-### D1. Render from templates instead of keeping prompts by hand
+### D1. The script set lives in `dapr-cn-site`, in plain Node
 
-A config file `.hagicode/schedule/translation-schedule.yaml` lists entries `{id, version, scope, mode, projectId, masterHero, workerHero, parallel, docsPerWorker, runMinutes, lockMinutes, schedule}`. Repository paths and branch come from `monospecs.yaml` through `repoPathsForVersion`, not from the config, so they cannot drift from the registry. Templates use a small `{{name}}` substitution with no logic; a missing value is an error.
+`scripts/official-sync/` uses Node built-ins (`fetch`, `crypto`, `fs`) and the existing `yaml` package, like the repository's other scripts, and is tested with `node --test` and fixtures, so no test needs the network. Commands: `scan`, `status`, `adopt`, `check`, `place`, `rollback`.
 
-*Alternatives:* keep copy-and-edit per version (rejected: this already produced two duplicate plans and v1.19-only prompts); a general template engine such as Handlebars (rejected: new dependency for plain substitution).
+*Alternatives:* put it in `agent-skills` (rejected: that repository must not carry site facts and the docs flow stays untouched); a new mono script (rejected: the manifest, content and verification all live in the site repository).
 
-### D2. Generator and check live in the mono root, in plain Node
+### D2. Read sources from their public origin, no checkout
 
-`scripts/translation-schedule/` follows the existing mono pattern (Node, `node --test`, temporary mono roots in tests, `js-yaml` already installed). `render` defaults to a dry run and needs `--write`; `check` re-renders in memory and compares, so "drift" is a byte comparison with no separate hash file.
+Pages: `GET https://api.github.com/repos/dapr/website/git/trees/<sha>?recursive=1` for the file list and blob hashes (one call), `raw.githubusercontent.com` for the file text. Posts: `blog.dapr.io/index.xml` for recent posts, `sitemap.xml` for the full history, and the post HTML or Markdown only for items that get picked. The hash of an item is the sha256 of its normalized text, so "changed" does not depend on upstream commit churn.
 
-*Alternatives:* put the generator in `agent-skills` (rejected: that repo must not carry repository facts, and plans are mono facts); store a hash in each generated file (rejected: a second source of truth).
+*Alternatives:* register `dapr/website` as a managed clone in `.hagicode/monospecs.yaml` (rejected: adds a repository outside this change's confirmed scope and a sync step); scrape rendered `dapr.io` pages (rejected: Markdown sources are cleaner and carry front matter).
 
-### D3. Check rules are fixed code, not config
+### D3. A manifest instead of new front matter fields
 
-The safety rules (write target is only the `_zh` repository, sources and `agent-skills` read-only, forbidden-operations text present in the master prompt, referenced prompts exist) are implemented in the check, not in `translation-schedule.yaml`, so editing a config entry cannot switch them off.
+State goes in `official-sync/manifest.json`, so `content.config.ts` and the site's schemas do not change and no existing page needs editing for bookkeeping. Each entry: `id` (`page:learn`, `blog:2022/07/08/dapr-v1.8-is-now-available`), `kind`, `sourceUrl`, `sourceRef`, `sourceHash`, `targetPath`, `status`, `attempts`, `translatedAt`. Only the script writes it. The baseline date (the date of the pinned snapshot, 2026-11-06 for pages; the newest already-translated post date for the blog) splits `new` from `backfill`.
 
-*Alternative:* rules in config (rejected: the thing being guarded would own its guard).
+*Alternative:* `sourceCommit` and `sourceHash` in each page's front matter (rejected: a schema change plus edits to twelve reviewed pages).
 
-### D4. Historical scope is a config value, not a second flow
+### D4. Adoption pairs existing content with sources and never rewrites it
 
-`scope: historical` selects a prompt paragraph that states the older version and its role (previous-version baseline, no active development) and the same repositories pattern. The master and worker contract is the same, so one template pair serves both scopes. A `historical` entry may use lower `parallel` and a plan schedule that avoids the active version's windows; both are config values.
+`adopt` reads each `src/content/site/*.md` `source` URL and each post's "英文原文" or `blog.dapr.io` link, maps it to an official item (`https://dapr.io/<path>/` to `content/<path>/`), and records `adopted`. Pairs it cannot derive are reported. `adopt` is idempotent and, like `scan`, tested to leave all content byte-identical.
 
-*Alternative:* a separate template set (rejected: two copies of the same safety rules to keep in step).
+### D5. One sequential session with a per-run bound
 
-### D5. The scheduled flow is a separate capability from the single-session skill
+Config sets `maxItems` (default 3) and `maxSourceBytes`. The prompt picks from the scan's ordered list, translates each item to a draft in a scratch directory, and calls `check` then `place`. A blog post is far longer than the docs chunks, so long items are translated by section when over the byte bound, and assembled before `check`.
 
-`scheduled-translation-dispatch` owns the master/worker contract, including the local commit through the HAGI Code commit session. `incremental-translation-run` stays as it is and keeps describing `dapr-docs-translate-incremental`. The README states which path is used when. This avoids editing a spec whose behavior the single-session skill still has.
+*Alternative:* the docs flow's master/worker pool (rejected: needs a lock protocol and Super Commit sequencing for an amount of work one session handles).
 
-*Alternative:* modify `incremental-translation-run` to allow Super Commit (rejected: it would change the single-session skill's contract without changing that skill).
+### D6. Place, verify, roll back
 
-### D6. The contract is stated in the engine docs, templated prompts link to it
+`place` writes the file and the manifest entry and appends the file to a run journal (`official-sync/runs/<runId>.journal.json`). After the last placement the session runs `pnpm run verify`. On failure `rollback --run <id>` deletes only journaled new files and restores journaled `changed` files and manifest entries from the journal's saved copies. Nothing uses `git reset`, `clean`, `stash` or `checkout`, consistent with the repository rules for translation work.
 
-`repos/agent-skills/dapr-docs-translation/references/parallel-workers.md` states the lock, job, result and serial-finalize contract with no repository facts. The master template names the repository-specific values (IDs, paths) and refers to the reference for the rules. A test in `agent-skills` guards that the reference exists and `SKILL.md` links it. The master template still lists the operative steps, because the session reads one prompt at run time.
+*Alternative:* rely on `git checkout` to discard (rejected: forbidden for translation repositories and risks removing unrelated edits).
 
-### D7. Quality rules are a fragment included in the worker template
+### D7. Clean-start rule and local commit
 
-`fragments/translation-quality.md` holds the rules of `translation-quality-prompting`. The renderer includes it by an explicit `{{include fragments/translation-quality.md}}` marker. Hard rules (structure, front matter, code, links) map to checks the engine already runs; soft rules (terms, flags) are reported in `result.json` so the master can list them. No new engine check is added.
+The run stops unless `git status` is clean on the default branch (a commit session would otherwise sweep in unrelated edits). It then commits through the HAGI Code commit session (`--repository-path repos/dapr-cn-site --target-branch-mode current`, no `--need-push`), the same mechanism the v1.19 prompt uses, and reports the commit hash. Publishing the commit is the guarded flow's job and not part of this change.
+
+### D8. Content rules are enforced by `check`, not only by the prompt
+
+`check` validates a draft before placement: front matter keys and types against the target collection, author exists, heading level sequence equals the source, code blocks equal apart from comments, link targets preserved, original-source note present, "[译]" title and "博客翻译" tag for posts, no `<script>`, `<form>` or `<iframe>`. Terminology uses the docs glossary read at run time. Soft concerns (external images, glossary conflicts) are flags, not failures.
+
+### D9. Translation author profile
+
+One profile (folder name fixed by config, for example `ai-translation`) is added to `src/content/authors/` for AI-assisted translations; its wording is a maintainer decision (see Open Questions). Posts list only that author.
+
+### D10. Plan and prompt are committed files, guarded by a read-only test
+
+The plan copies the shape of the existing v1.19 plan with one writable target, `repos/dapr-cn-site`, and read targets for `repos/v1.19_zh` (glossary). `scripts/tests/site-translation-plan.test.mjs` parses the plan and prompt and asserts the single writable target, the existence of the prompt path, and that the prompt contains the forbidden-operations rule. No generator is added: there is one plan.
 
 ### Data flow
 
 ```mermaid
 flowchart LR
+    subgraph OFFICIAL["Official sources"]
+        WEBS["dapr/website content"]
+        BLOGS["blog.dapr.io"]
+    end
+    subgraph SITE["repos/dapr-cn-site"]
+        SYNC["scripts/official-sync (new)"]
+        MAN["official-sync/manifest.json (new)"]
+        CONT["src/content/site and post"]
+        RUNS["official-sync/runs (new)"]
+    end
     subgraph MONO["Main Repository (.)"]
-        CFG["translation-schedule.yaml (new)"]
-        TPL["templates and fragments (new)"]
-        REG["monospecs.yaml"]
-        GEN["render.mjs / check.mjs (new)"]
-        OUT["plans and prompts"]
+        PLAN["plan and prompt (new)"]
     end
-    subgraph SK["repos/agent-skills"]
-        ENG["tr.mjs / statectl.mjs"]
-        REF["parallel-workers.md (new)"]
+    subgraph ZH["repos/v1.19_zh"]
+        GLOSS["glossary.json"]
     end
-    subgraph ZH["repos/v1.19_zh and v1.17_zh"]
-        ST["translations/ state"]
-        TC["translated_content/"]
-    end
-    CFG --> GEN
-    TPL --> GEN
-    REG --> GEN
-    GEN -->|"--write"| OUT
-    OUT -->|"master reads at run time"| ENG
-    REF -.->|"contract"| OUT
-    ENG -->|"finalize"| ST
-    ENG -->|"finalize"| TC
+    WEBS --> SYNC
+    BLOGS --> SYNC
+    MAN <--> SYNC
+    GLOSS -->|"read only"| PLAN
+    PLAN -->|"drives"| SYNC
+    SYNC -->|"place"| CONT
+    SYNC -->|"report"| RUNS
 ```
 
-*Caption: the generator reads config, templates and the repository registry and writes only plans and prompts; at run time the master drives the engine, which is the only writer of state and translated content. Supports D1, D2 and D6.*
+*Caption: official sources are read only, the sync script is the sole writer of manifest, content and reports in the site repository, and the glossary is read from the docs repository. Supports D1 to D3 and D6.*
 
-### Run lifecycle
+### Item lifecycle
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Prepared : plan fires, pre-sync done
-    Prepared --> Locked : lock acquire ok
-    Prepared --> [*] : lock held by another run
-    Locked --> Dispatching : jobs issued
-    Dispatching --> Dispatching : worker finished, account and refill
-    Dispatching --> Draining : no refill allowed
-    Draining --> Closing : all workers accounted
-    Closing --> Committed : run end recorded, local commit
-    Closing --> Unlocked : nothing to commit
-    Committed --> Unlocked : lock release
-    Unlocked --> [*]
+    [*] --> new : published after baseline
+    [*] --> backfill : published before baseline
+    [*] --> adopted : adopt pairs existing translation
+    new --> translated : place
+    backfill --> translated : place
+    new --> failed : check fails twice
+    backfill --> failed : check fails twice
+    failed --> new : retry in a later run
+    failed --> blocked : third failure
+    adopted --> changed : source hash differs
+    translated --> changed : source hash differs
+    changed --> translated : place
+    translated --> [*]
 ```
 
-*Caption: every exit path passes through Closing and ends with the lock released, except when another run already holds the lock. Supports the lock and local-commit requirements in `scheduled-translation-dispatch`.*
+*Caption: every state move has a trigger; `blocked` is a dead end that only a person releases. Supports the classification requirement of `official-content-discovery`.*
 
 ## Code Change Inventory
 
 | File Path | Change Type | Change Description | Affected Module |
 |-----------|-------------|--------------------|-----------------|
-| `.hagicode/schedule/translation-schedule.yaml` | Add | Entries `v1.19-current-window`, `v1.19-current-drain` (optional, manual), `v1.17-historical-window` | Generator input |
-| `.hagicode/prompts/templates/master.md.tmpl` | Add | Master prompt body from `v1.19-quota-translation-master.md` v1.7 with placeholders for version, scope, mode, IDs, limits | Prompts |
-| `.hagicode/prompts/templates/worker.md.tmpl` | Add | Worker prompt from the v1.1 worker with quality include | Prompts |
-| `.hagicode/prompts/templates/fragments/translation-quality.md` | Add | Terminology, protected terms, structure, links, source-as-data, flags | Prompts |
-| `.hagicode/prompts/templates/plan.yaml.tmpl` | Add | Plan skeleton: payload, targets, schedule, agent pool | Plans |
-| `scripts/translation-schedule/render.mjs` | Add | CLI: load config, resolve repositories, render, dry run or `--write` | Generator |
-| `scripts/translation-schedule/check.mjs` | Add | CLI: re-render in memory, compare, apply safety rules, exit code | Check |
-| `scripts/translation-schedule/lib/config.mjs` | Add | Parse and validate config, resolve entries against `monospecs.yaml` | Generator |
-| `scripts/translation-schedule/lib/template.mjs` | Add | `{{name}}` substitution and `{{include}}`, error on missing value | Generator |
-| `scripts/translation-schedule/lib/plan.mjs` | Add | Build the plan object and its YAML text | Generator |
-| `scripts/translation-schedule/lib/rules.mjs` | Add | Safety rules used by the check | Check |
-| `scripts/tests/translation-schedule.test.mjs` | Add | Scenario tests for both specs of the generator, in temporary mono roots | Tests |
-| `.hagicode/plans/v1.19-quota-translation.yaml` | Modify | Regenerated; content equal to today's apart from the generated header | v1.19 schedule |
-| `.hagicode/plans/v1-19-s55-h55-worker.yaml` | Delete | Duplicate | v1.19 schedule |
-| `.hagicode/plans/v1.17-historical-translation.yaml` | Add | Historical plan | v1.17 schedule |
-| `.hagicode/prompts/v1.19-quota-translation-{master,worker}.md` | Modify | Regenerated | v1.19 runs |
-| `.hagicode/prompts/v1.17-historical-translation-{master,worker}.md` | Add | Rendered | v1.17 runs |
-| `package.json` | Modify | `schedule:render`, `schedule:check`, `schedule:test` | Mono commands |
-| `README.md` | Modify | Scheduled flow section, commands, safety rules, which flow to use when | Operators |
-| `repos/agent-skills/dapr-docs-translation/references/parallel-workers.md` | Add | Lock, job, result, finalize, archive, commit contract; no repository facts | Engine docs |
-| `repos/agent-skills/dapr-docs-translation/SKILL.md` | Modify | Link the new reference | Engine docs |
-| `repos/agent-skills/tests/parallel-workers-reference.test.mjs` | Add | Reference exists, linked, built-ins-only rule still holds | Skill tests |
+| `repos/dapr-cn-site/scripts/official-sync/scan.mjs` | Add | Read sources, classify against manifest, ordered bounded list, no writes | Discovery |
+| `repos/dapr-cn-site/scripts/official-sync/status.mjs` | Add | Counts and manifest consistency check, no writes | Discovery |
+| `repos/dapr-cn-site/scripts/official-sync/adopt.mjs` | Add | Pair existing translations with sources, write manifest only | Discovery |
+| `repos/dapr-cn-site/scripts/official-sync/check.mjs` | Add | Validate a draft against content rules and the target collection | Content format |
+| `repos/dapr-cn-site/scripts/official-sync/place.mjs` | Add | Write target file, manifest entry and journal | Run |
+| `repos/dapr-cn-site/scripts/official-sync/rollback.mjs` | Add | Undo one run from its journal | Run |
+| `repos/dapr-cn-site/scripts/official-sync/lib/{sources,manifest,classify,hash,glossary}.mjs` | Add | Source readers, manifest IO, classification, hashing, glossary reader | Shared |
+| `repos/dapr-cn-site/official-sync/config.yaml` | Add | Sources, baseline dates, `maxItems`, `maxSourceBytes`, exclusions, author id | Config |
+| `repos/dapr-cn-site/official-sync/manifest.json` | Add | State, created by `adopt` | State |
+| `repos/dapr-cn-site/official-sync/runs/` | Add | Reports and journals | Review trail |
+| `repos/dapr-cn-site/src/content/authors/<translation-author>/index.md` | Add | Translation author profile | Content |
+| `repos/dapr-cn-site/tests/official-sync-*.test.mjs` and `tests/fixtures/official-sync/` | Add | Fixture-based behavior tests | Tests |
+| `repos/dapr-cn-site/package.json` | Modify | `official:*` scripts | Commands |
+| `repos/dapr-cn-site/README.md` | Modify | "Official Dapr content" section rewritten for the scheduled flow | Docs |
+| `.hagicode/plans/dapr-cn-site-official-translation.yaml` | Add | Plan | Scheduling |
+| `.hagicode/prompts/dapr-cn-site-official-translation.md` | Add | Prompt | Run session |
+| `scripts/tests/site-translation-plan.test.mjs` | Add | Plan and prompt safety test | Main tests |
+| `package.json` (main), `README.md` (main) | Modify | `site:plan:test` and a README section | Main docs |
 
 ## Traceability
 
 ```mermaid
 flowchart LR
     subgraph SPEC["Requirements"]
-        R1["Rendered from one config"]
-        R2["Check enforces safety rules"]
-        R3["Only master holds lock"]
-        R4["Local commit, no push"]
-        R5["Worker prompts carry quality layer"]
+        R1["Sources read from origin"]
+        R2["Manifest and classification"]
+        R3["Draft, check, place"]
+        R4["Verify gate and rollback"]
+        R5["Local commit only"]
+        R6["Attribution and structure"]
     end
     subgraph DEC["Decisions"]
-        D1["D1 render from templates"]
-        D3["D3 fixed check rules"]
-        D5["D5 separate capability"]
-        D6["D6 contract in engine docs"]
-        D7["D7 quality fragment"]
+        D2["D2 public origin"]
+        D3["D3 manifest"]
+        D6["D6 place and rollback"]
+        D7["D7 clean start, local commit"]
+        D8["D8 check enforces rules"]
     end
     subgraph TASK["Tasks"]
-        T1["2.x generator"]
-        T2["3.x check"]
-        T3["4.x templates and plans"]
-        T4["5.x engine reference"]
+        T1["2.x discovery"]
+        T2["3.x check and place"]
+        T3["4.x plan and prompt"]
     end
-    R1 --> D1 --> T1
-    R2 --> D3 --> T2
-    R3 --> D6 --> T4
-    R4 --> D5 --> T3
+    R1 --> D2 --> T1
+    R2 --> D3 --> T1
+    R3 --> D8 --> T2
+    R4 --> D6 --> T2
     R5 --> D7 --> T3
+    R6 --> D8
 ```
 
-*Caption: every requirement group reaches a decision and a task group; the full per-requirement mapping is in `tasks.md` headings. Supports the Decisions section.*
+*Caption: each requirement group reaches a decision and a task group. Supports the Decisions section.*
 
 ## Risks / Trade-offs
 
-- [Generated prompts diverge in behavior from the proven v1.7 master] → Task 4.1 renders v1.19 first and a test compares its rules (lock, two jobs per worker, max 5 workers, no push) with the committed prompt before the old file is replaced; the plan's schedule values must stay equal.
-- [A plan file is edited by hand for an urgent fix and the check then fails every run] → The failure message names the file and says to change the config or template instead; this is the intended pressure.
-- [Substitution leaves a literal `{{` that is valid prompt text] → Placeholders use a reserved `{{name}}` form; prompt text containing `{{` is escaped by the template tool and covered by a test.
-- [The historical backlog competes with the active version for quota] → `historical` entries default to lower `parallel` and are separate plans, so the operator can enable them independently.
-- [The README and the single-session skill describe a different commit path than the scheduled flow] → README states both and when to use each (D5).
-- [Repository IDs in the config are real project and hero IDs] → They already exist in committed plans; the config adds none and holds no credentials.
+- [Unreviewed machine translation reaches the site] → The run never pushes; the commit and the run report are reviewed by a person before the guarded publish step, and flags list doubtful passages.
+- [GitHub API rate limit (60 requests per hour unauthenticated)] → One tree call plus raw file fetches only for picked or changed items; `GITHUB_TOKEN` is used when present.
+- [Blog markup changes break extraction] → The blog reader is tested on saved fixtures; an unreadable post is `skipped` with a reason and does not stop the run.
+- [Blog source has no Markdown, only HTML] → Convert the post body to Markdown in a tested step; if a post cannot be converted cleanly it is skipped and listed, not guessed.
+- [Backlog crowds the run with long posts] → `maxSourceBytes` and `maxItems` bound a run; ordering puts `new` and `changed` first.
+- [Verification fails because of an unrelated broken page] → Rollback removes only this run's files; the report names the failing check so a person can fix the cause.
+- [A new page has no menu entry] → Reported as needing a menu decision; the run never edits navigation.
+- [Plan competes for quota with the docs flow] → Separate plan with its own schedule values, adjustable in the plan file.
 
 ## Migration Plan
 
-1. Land the generator and check with tests, with no plan changed.
-2. Render the v1.19 entry to a scratch location and compare with the current plan and prompts; fix templates until only the generated header and the quality layer differ.
-3. Replace the v1.19 plan and prompts with generated output and remove the duplicate plan.
-4. Add the `v1.17` historical entry; the operator enables its schedule separately.
-5. Rollback: restore the previous plan and prompt files from version control; the generator and config are inert without the plan files.
+1. Land the scripts and tests with fixtures; run `adopt` once and review the manifest it writes.
+2. Run `scan` by hand to review the first work list and counts before any schedule exists.
+3. Add the plan and prompt; the operator loads the plan into HAGI Code and enables it.
+4. Rollback: disable the plan; the script set and manifest are inert without it. Content added by earlier runs is reverted with ordinary version control by a person.
 
 ## Open Questions
 
-- Which `v1.17` backlog size and priority order should the historical plan start with? It is answered by the engine's `scan` at run time and does not change specs or tasks.
-- Whether the historical schedule should use the same `quotaReset` mode or a fixed nightly cron is an operator setting in the config entry and does not change the design.
+- Wording and display name of the AI-assisted translation author profile (maintainers' decision; does not change the specs or tasks).
+- Whether new translations should later be published as `draft: true` first; the default here is published, gated by human review of the local commit before any push.
+- Exact schedule values for the plan (reusing the v1.19 quota-window values is the starting point).

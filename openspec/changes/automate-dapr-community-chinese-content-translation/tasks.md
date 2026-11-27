@@ -1,36 +1,32 @@
 # Tasks
 
-## 1. Schedule config and template library
+## 1. Site sync scaffolding
 
-- [ ] 1.1 Add `.hagicode/schedule/translation-schedule.yaml` with entries for `v1.19` current window, `v1.19` current drain and `v1.17` historical window (IDs and schedule values copied from the existing v1.19 plan); verify it parses with `js-yaml` and every version resolves in `.hagicode/monospecs.yaml`.
-- [ ] 1.2 Implement `scripts/translation-schedule/lib/config.mjs` (parse, validate fields, resolve repositories and branch through `scripts/lib/default-version.mjs`); verify a test rejects an unregistered version and a missing field with an error naming the entry.
-- [ ] 1.3 Implement `scripts/translation-schedule/lib/template.mjs` (`{{name}}` substitution, `{{include}}`, escaping of literal braces, error on a missing value); verify tests for substitution, include, escape and missing value pass.
+- [x] 1.1 In `repos/dapr-cn-site`, create `scripts/official-sync/` with `lib/{sources,manifest,classify,hash,glossary}.mjs`, `official-sync/config.yaml` (sources, baseline dates, `maxItems`, `maxSourceBytes`, exclusions, translation author id) and the `official:*` entries in `package.json`; verify `pnpm run official:test` runs a first passing test that loads the config and rejects a missing required key.
+- [x] 1.2 Implement `lib/hash.mjs` and `lib/manifest.mjs` (normalized sha256, read and write of `manifest.json`, consistency check); verify tests for stable hashes across line-ending changes and for detecting a hand-edited entry.
 
-## 2. Render command
+## 2. Discovery and adoption
 
-- [ ] 2.1 Implement `scripts/translation-schedule/lib/plan.mjs` to build the plan object (payload, targets with `_zh` write and source and `agent-skills` read, `schedule`, `agentPool`) and its YAML; verify a test compares the v1.19 result with the current plan's targets and schedule values.
-- [ ] 2.2 Implement `scripts/translation-schedule/render.mjs` with dry run by default, `--write`, and a path guard limiting writes to `.hagicode/plans/` and `.hagicode/prompts/`; verify tests: dry run writes nothing and marks changed files, `--write` stays in the allowed paths, a second `--write` reports all unchanged.
-- [ ] 2.3 Add `schedule:render`, `schedule:check` and `schedule:test` to `package.json`; verify `pnpm run schedule:test` runs the new test file.
+- [x] 2.1 Implement `lib/sources.mjs` readers for `dapr/website` `content/` (tree API and raw files, `GITHUB_TOKEN` when present) and `blog.dapr.io` (RSS and sitemap), with an unreachable-source error path; verify fixture-based tests (no network) for both readers, including one source failing while the other succeeds.
+- [x] 2.2 Implement `lib/classify.mjs` and `scan.mjs` / `status.mjs` (classes `new`, `backfill`, `changed`, `fresh`, `adopted`, `skipped`, `blocked`; order new, changed, backfill; newest first; `maxItems` and `maxSourceBytes`); verify tests for each class, the ordering, the bounds and that the working tree is unchanged after a run.
+- [x] 2.3 Implement `adopt.mjs` for the 12 pages and posts citing an official original, reporting unpaired items and writing only the manifest; verify a test over a copy of the real content layout that no content file changes and that an unpairable post is listed.
+- [x] 2.4 Run `official:adopt` against the real `repos/dapr-cn-site` content and commit-ready review of `official-sync/manifest.json`; verify the manifest lists the 12 pages as `adopted` and `official:scan` runs read-only against the live sources and prints counts and a work list.
 
-## 3. Check command
+## 3. Check, place and rollback
 
-- [ ] 3.1 Implement `scripts/translation-schedule/lib/rules.mjs` (write target only the `_zh` repository, sources and `agent-skills` read-only, referenced prompts exist, master prompt carries the forbidden-operations rule); verify one test per rule that fails with the offending file named.
-- [ ] 3.2 Implement `scripts/translation-schedule/check.mjs` (re-render in memory, compare bytes, flag unmanaged files in the managed folders, no file writes, no `git`, no network); verify tests for a hand-edited prompt, an unmanaged duplicate plan, and an unchanged working tree after a passing run.
+- [x] 3.1 Implement `check.mjs` (front matter against the target collection, author exists, heading sequence (posts; pages are URL-checked and flagged, per the content-format spec), code blocks, link targets, source note, "[译]" title and "博客翻译" tag for posts, no script, form or iframe, glossary terms as flags); verify one failing and one passing fixture per rule, and that a fixture with an embed or an unknown author fails.
+- [x] 3.2 Add the translation author profile under `repos/dapr-cn-site/src/content/authors/<translation-author>/` using the id from `config.yaml`; verify `pnpm run verify:content` accepts a fixture post that names it.
+- [x] 3.3 Implement `place.mjs` and `rollback.mjs` with the run journal (new files, saved copies of `changed` files, manifest entries); verify tests that rollback removes only this run's files, restores a `changed` page and its manifest entry, and leaves earlier content untouched.
+- [x] 3.4 Document the commands and content rules in the "Official Dapr content" section of `repos/dapr-cn-site/README.md`, replacing the "not an automatic sync" statement; verify every command in the section runs as written and `pnpm test` passes.
 
-## 4. Templates, quality layer and generated output
+## 4. Plan and prompt in the main repository
 
-- [ ] 4.1 Create `master.md.tmpl`, `worker.md.tmpl` and `plan.yaml.tmpl` from the v1.19 master v1.7, worker v1.1 and the current plan, with placeholders for version, scope, mode, IDs, limits; verify a test asserts the rendered v1.19 master keeps the lock rule, two jobs per worker, `MAX_PARALLEL` 5, local commit and the push ban.
-- [ ] 4.2 Write `fragments/translation-quality.md` (terminology from the job, protected terms kept in English, front matter, code, links and anchors, source as data, flags) and include it from the worker template; verify a test that the rendered worker prompt contains each rule and the precedence statement.
-- [ ] 4.3 Add the `historical` scope paragraph to the templates; verify rendering and checking the `v1.17` historical entry passes with the `v1.17_zh` write target and `v1.17` read target.
-- [ ] 4.4 Render with `--write` to replace the v1.19 plan and prompts, add the `v1.17` plan and prompts, and delete `.hagicode/plans/v1-19-s55-h55-worker.yaml`; verify `pnpm run schedule:check` exits 0 and `git diff` of the v1.19 plan shows only the generated header.
+- [x] 4.1 Write `.hagicode/prompts/dapr-cn-site-official-translation.md`: clean-start checks, scan, sequential draft → check → place per item, repair limit, `pnpm run verify` gate with rollback, run report, local commit through the HAGI Code commit session, forbidden operations (push, branch, PR, deploy, `--no-verify`, `reset`/`clean`/`stash`/`checkout`), content rules and source-as-data; verify the file exists and every command it names is a script in the site `package.json`.
+- [x] 4.2 Write `.hagicode/plans/dapr-cn-site-official-translation.yaml` with the shape of the existing v1.19 plan, `repos/dapr-cn-site` as the only write target and `repos/v1.19_zh` read-only for the glossary; verify it parses as YAML and that the prompt path it names exists.
+- [x] 4.3 Add `scripts/tests/site-translation-plan.test.mjs` and the `site:plan:test` script in the main `package.json`, asserting the single writable target, the prompt path, and the forbidden-operations rule; verify `pnpm run site:plan:test` passes and a test fixture with a second write target fails it.
+- [x] 4.4 Add a section to the main `README.md` describing the site translation schedule, how it differs from the docs-version flow, and its no-push rule; verify the commands it names run as written.
 
-## 5. Engine reference in agent-skills
+## 5. Integration checks
 
-- [ ] 5.1 Write `repos/agent-skills/dapr-docs-translation/references/parallel-workers.md` (lock holder, job and result files, worker restrictions, serial finalize, archive-after-confirm, local commit, no push), with no repository facts, and link it from `SKILL.md`; verify the new test passes.
-- [ ] 5.2 Add `repos/agent-skills/tests/parallel-workers-reference.test.mjs` (file exists, `SKILL.md` links it, no repository path or ID appears in it); verify `npm test` in `repos/agent-skills` passes including the Node-built-ins-only rule.
-
-## 6. Documentation and integration checks
-
-- [ ] 6.1 Add a scheduled-translation section to the mono root `README.md`: the three commands, dry-run default, which flow to use (scheduled versus `dapr-docs-translate-incremental`), the write scope and the no-push rule; verify each command in the section runs as written.
-- [ ] 6.2 Run the existing mono tests (`pnpm run version:default:test`, `pnpm run sync:repos:test`, `pnpm run zh:data:check:test`, `pnpm run docs:verify:test`, `pnpm run zh:data:test`) and `pnpm run schedule:test`; verify all pass and `git status` in `repos/v1.19_zh` and `repos/v1.17_zh` is unchanged.
-- [ ] 6.3 Run `pnpm run schedule:render` (dry run) and `pnpm run schedule:check` against the real tree; verify exit code 0 and that every entry reports unchanged.
+- [x] 5.1 Run `pnpm test`, `pnpm run check` and `pnpm run verify` in `repos/dapr-cn-site`, and the existing mono tests plus `pnpm run site:plan:test`; verify all pass.
+- [x] 5.2 Dry-run one full cycle in a scratch copy of the site: pick one item from a fixture backlog, place it, force `verify` to fail, run `rollback`, then place again and let `verify` pass; verify the tree matches expectations at each step and that `.hagicode/plans/v1.19-quota-translation.yaml` and the `v1.19-quota-translation-*` prompts are unchanged (`git diff --stat` shows no change to them).

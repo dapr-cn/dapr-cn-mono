@@ -2,55 +2,67 @@
 
 ## Why
 
-The Chinese Dapr documentation still has many English-only pages, and new upstream pages keep arriving. The translation engine (`tr.mjs`) and the first scheduled flow already exist, but they are one hand-written, v1.19-only setup. The master and worker prompts hard-code IDs and paths, two committed plan files are byte-identical copies, there is no plan for older (historical) versions, nothing checks the prompts or plans, and the parallel run contract is written down only inside a prompt. The flow therefore cannot be repeated for another version or backlog without copy-and-edit, and it cannot be trusted to stay safe (no push, write scope, single lock holder) when edited.
+The Dapr Chinese community site (`cn.dapr.io`, repository `repos/dapr-cn-site`) is static. Its Chinese versions of official content were added by hand: twelve adapted pages pinned to `dapr/website` commit `460d369` (2026-11-06), and a few "[译]" blog posts. Nothing watches the official sources, so new official articles are never translated, older ones stay untranslated, and an adapted page can go stale without anyone noticing. The site needs a repeatable, scheduled way to bring official content in Chinese, new and old.
+
+## Scope
+
+This change automates **only the community site's official-content translation**. The docs-version translation flow (`repos/v1.17_zh`, `repos/v1.19_zh`, the `dapr-docs-*` skills, the `v1.19` quota-window plans and prompts) **stays exactly as it is** and is not edited.
 
 ## What Changes
 
-- Add a template-driven **schedule generator** at the mono root that renders the HAGI Code scheduled-task plans (`.hagicode/plans/*.yaml`) and their master and worker prompts (`.hagicode/prompts/*.md`) from one declarative config and shared templates, for any registered version and either scope (`current` for the active translation target, `historical` for a previous version's backlog) and either run mode (`window`, `drain`).
-- Add a **schedule check** that validates every rendered plan and prompt without side effects: write scope, forbidden operations, resolved parameters, referenced files and skills exist, and no hand-edited drift from the rendered output.
-- Define the **parallel master/worker run contract** as a spec and as an engine reference document: one lock holder, two-document jobs, workers that only translate, serial finalize, archive-after-confirm, a local-only commit, no push.
-- Add a **translation quality layer** to the worker prompt: glossary and protected-term rules, front matter and code handling, link and anchor preservation, source text treated as data, and structured `flags` for review.
-- Add the `historical` scope: a plan and prompts for the `v1.17` backlog, so documents without a Chinese translation in older versions are translated by the same flow.
-- Replace the two duplicate plan files with one generated file per version and scope.
-- Document the scheduled flow, the commands and the safety rules in the mono root `README.md`.
-- No **BREAKING** change: the existing v1.19 plan keeps its schedule, target repositories and prompt behavior; only its source becomes the generator.
+- Add an **official content sync** to `repos/dapr-cn-site`: a script set that reads official pages (`dapr/website` `content/`) and official blog posts (`blog.dapr.io` RSS and sitemap) from their public origin, compares them with a committed **manifest**, and classifies each item as `new`, `backfill`, `changed`, `fresh`, `adopted`, `skipped` or `blocked`.
+- Add a **placement and rollback** step in the same script set: a checked draft is placed into `src/content/site/` or `src/content/post/` and recorded in the manifest; a failed verification removes only what the run placed.
+- Add a **HAGI Code plan and prompt** in the mono repository that run the sync on a schedule in one session: scan, translate the picked items sequentially, check, place, verify with the site's own `verify`, write a run report, and commit locally through the HAGI Code commit session. No push, no branch, no PR, no deploy.
+- Add the **translated-content rules** the prompt enforces: attribution to the official source, the existing "[译]" and "博客翻译" conventions, a dedicated translation author profile, structure preserved, docs-glossary terminology, nothing unverified added.
+- Adopt the existing 12 pages and the posts that cite an official original into the manifest without rewriting them, so only genuinely missing or outdated items are queued.
+- Document the workflow in the `dapr-cn-site` `README.md` (replacing "a source snapshot, not an automatic sync" with the scheduled flow) and in the mono `README.md`.
+- No **BREAKING** change: existing content, URLs and routes are untouched; new entries use the existing content collections.
 
 ### Flow
 
 ```mermaid
 flowchart TD
-    CFG["translation-schedule.yaml (new)"] --> GEN["schedule:render (new)"]
-    TPL["prompt templates (new)"] --> GEN
-    GEN --> PLAN[".hagicode/plans/*.yaml"]
-    GEN --> PROMPT[".hagicode/prompts/*.md"]
-    PLAN --> CHK["schedule:check (new)"]
-    PROMPT --> CHK
-    PLAN -->|"quota window opens"| MASTER["Master session"]
-    MASTER -->|"job.json x2 per worker"| WORKER["Worker sessions (max 5)"]
-    WORKER -->|"draft + result.json"| MASTER
-    MASTER -->|"finalize, then local commit"| ZH["repos/vX.Y_zh"]
+    PLAN["HAGI Code plan (new)"] -->|"schedule fires"| RUN["Run session"]
+    RUN --> SCAN["official:scan (new)"]
+    WEB["dapr/website content"] --> SCAN
+    BLOG["blog.dapr.io RSS and sitemap"] --> SCAN
+    MAN["manifest (new)"] --> SCAN
+    SCAN -->|"new, changed, backfill list"| TR["Translate each item to a draft"]
+    TR --> CHK["official:check"]
+    CHK -->|"pass"| PLACE["official:place"]
+    CHK -->|"fail twice"| FAIL["record failure"]
+    PLACE --> VER["pnpm run verify"]
+    VER -->|"pass"| COMMIT["Local commit session"]
+    VER -->|"fail"| RB["official:rollback"]
 ```
 
-*Caption: the generator is the only writer of plans and prompts, the check guards them, and at run time only the master writes translation state. Supports the What Changes section.*
+*Caption: official sources and the manifest feed a bounded work list; only a checked draft is placed, only a verified build is committed, and nothing is pushed. Supports the What Changes section.*
 
 ## Capabilities
 
 ### New Capabilities
-- `translation-schedule-generation`: renders and checks HAGI Code plans and prompts per version, scope and run mode from one config and shared templates; defaults to a dry run and writes only under `.hagicode/`.
-- `scheduled-translation-dispatch`: the parallel master/worker run contract of a scheduled translation run: locking, job splitting, rolling worker pool, serial finalize, archiving, drain-mode rulings, local-only commit and the forbidden operations.
-- `translation-quality-prompting`: the quality rules every worker prompt must carry and how each rule is enforced by the engine checks or reported as a flag.
+- `official-content-discovery`: reading official pages and blog posts, the manifest, classification into new, backfill and changed, adoption of existing translations, and the bounded work list.
+- `official-translation-scheduled-run`: the scheduled HAGI Code run, its clean-start rules, draft, check and placement steps, write scope, verification and rollback, local-only commit and run report.
+- `official-translation-content-format`: what a translated official article must contain and must not contain: attribution, front matter and conventions, author profile, structure, terminology, no unverified additions.
 
 ### Modified Capabilities
 
-None. `incremental-translation-run` keeps describing the single-session skill and its own commit step; the scheduled flow is a separate capability and does not change that spec's requirements.
+None. New entries use the existing `post` and `site` collections and pass the existing content verification, so `site-content-model` and the other site specs keep their requirements.
 
 ## Impact
 
-- Mono root: new `scripts/translation-schedule/` (render, check, tests), new `.hagicode/schedule/translation-schedule.yaml`, regenerated `.hagicode/plans/` and `.hagicode/prompts/`, new `pnpm` scripts, README section.
-- `repos/agent-skills`: one new reference document for the parallel contract plus a pointer in `dapr-docs-translation/SKILL.md`, and a test that the reference exists. The skills keep Node built-ins only and carry no repository facts.
-- `repos/v1.19_zh` and `repos/v1.17_zh`: read as targets at run time through `tr.mjs`; their `translations/profile.yaml` is not edited. Translation output stays inside `translations/` and `translated_content/`.
-- Run-time dependencies: the HAGI Code CLI (`npx @hagicode/cli`), `tr.mjs`, `statectl.mjs` and `incremental.mjs`. No new npm dependency; `js-yaml` is already a mono dependency.
-- Assumption on scope: "historical articles" means documentation versions older than the active one that have a registered `_zh` repository (`v1.17`), plus untranslated backlog inside the active version. Dated community blog posts are not part of this change.
+- `repos/dapr-cn-site`: new `scripts/official-sync/`, its tests, a manifest and run-report folder, one author profile for AI-assisted translation, new `package.json` scripts, README changes; later runs add content under `src/content/site/` and `src/content/post/`.
+- Main repository: a new plan under `.hagicode/plans/`, a new prompt under `.hagicode/prompts/`, a plan check test, `package.json` script, README section.
+- `repos/v1.19_zh`: read-only, for the docs glossary; not edited.
+- No new npm dependency: Node 24 built-ins (`fetch`, `crypto`) and the already-installed `yaml` package.
+- Run-time needs: network access to `raw.githubusercontent.com`, `api.github.com` and `blog.dapr.io`; the HAGI Code CLI.
+- Out of scope: the docs-version flow; the homepage data and artwork under `src/data/official-home.ts` and `public/media/official/`; menu and route changes for new pages (listed in the run report for a person); pushing, pull requests and deployment.
+
+### Assumptions that shape the scope
+
+- "cn.dapr.io" is the community site served by `repos/dapr-cn-site` (its `baseUrl`); `repos/dapr-cn.github.io` is the stale 2021 gh-pages output of the docs and has no planned edit.
+- "Official website articles" are the Markdown pages of `dapr/website` and the posts of `blog.dapr.io`. Today `dapr/website` `content/` holds exactly the twelve pages already adapted, so near-term work comes from updates to them, new upstream pages, new blog posts, and the older blog posts (the sitemap lists 67 post URLs) not yet translated.
+- "Adding translations to historical articles" means the `backfill` class: older official articles with no Chinese version on the site.
 
 ## Involved Repositories
 
@@ -71,22 +83,17 @@ None. `incremental-translation-run` keeps describing the single-session skill an
 
 | File Path | Change Type | Change Reason | Impact Scope |
 |-----------|-------------|---------------|--------------|
-| `.hagicode/schedule/translation-schedule.yaml` | Add | One declarative config for versions, scopes, modes, IDs, parallelism and schedule | Generator input |
-| `.hagicode/prompts/templates/master.md.tmpl` | Add | Shared master prompt with version, scope and mode placeholders | Master sessions |
-| `.hagicode/prompts/templates/worker.md.tmpl` | Add | Shared worker prompt including the quality layer | Worker sessions |
-| `.hagicode/prompts/templates/fragments/translation-quality.md` | Add | Quality rules shared by all worker prompts | Translation quality |
-| `scripts/translation-schedule/render.mjs` | Add | Renders plans and prompts; dry run by default, `--write` to apply | `.hagicode/plans`, `.hagicode/prompts` |
-| `scripts/translation-schedule/check.mjs` | Add | Read-only validation of plans and prompts | Safety of scheduled runs |
-| `scripts/translation-schedule/lib/*.mjs` | Add | Config loading, template rendering, plan assembly, rule set | Generator internals |
-| `scripts/tests/translation-schedule.test.mjs` | Add | Behavior tests with temporary mono roots | Generator and check |
-| `.hagicode/plans/v1.19-quota-translation.yaml` | Modify | Becomes generated output, behavior unchanged | v1.19 schedule |
-| `.hagicode/plans/v1-19-s55-h55-worker.yaml` | Delete | Byte-identical duplicate of the file above | v1.19 schedule |
-| `.hagicode/plans/v1.17-historical-translation.yaml` | Add | Plan for the historical `v1.17` backlog | v1.17 schedule |
-| `.hagicode/prompts/v1.19-quota-translation-{master,worker}.md` | Modify | Regenerated from templates, same rules plus quality layer | v1.19 runs |
-| `.hagicode/prompts/v1.17-historical-translation-{master,worker}.md` | Add | Rendered prompts for the historical scope | v1.17 runs |
-| `package.json` | Modify | Add `schedule:render`, `schedule:check`, `schedule:test` | Mono commands |
-| `README.md` | Modify | Document the scheduled flow, commands and safety rules | Operators |
-| `repos/agent-skills/dapr-docs-translation/references/parallel-workers.md` | Add | Engine-side statement of the master/worker contract | Engine docs |
-| `repos/agent-skills/dapr-docs-translation/SKILL.md` | Modify | Point to the new reference | Engine docs |
-| `repos/agent-skills/tests/parallel-workers-reference.test.mjs` | Add | Guard that the reference exists and is linked | Skill tests |
-| `repos/dapr-cn-site`, `repos/dapr-cn.github.io`, `repos/docs`, `repos/fork-docs`, `repos/v1.17`, `repos/v1.19` | No planned edit | In scope as context; upstream sources stay read-only by rule, the others are unrelated to the flow | None |
+| `repos/dapr-cn-site/scripts/official-sync/` (`scan`, `check`, `place`, `rollback`, `adopt`, `status`, `lib/`) | Add | Discover, classify, validate, place and roll back official translations | Site tooling |
+| `repos/dapr-cn-site/official-sync/config.yaml` | Add | Sources, baseline date, per-run limits, exclusions | Sync input |
+| `repos/dapr-cn-site/official-sync/manifest.json` | Add | Translation state per official item; written only by the script | Sync state |
+| `repos/dapr-cn-site/official-sync/runs/` | Add | One report per run | Review trail |
+| `repos/dapr-cn-site/src/content/authors/<translation-author>/index.md` | Add | Author profile for AI-assisted translation | Post attribution |
+| `repos/dapr-cn-site/tests/official-sync-*.test.mjs` | Add | Behavior tests for each script with fixtures and no network | Site tests |
+| `repos/dapr-cn-site/package.json` | Modify | `official:scan`, `official:status`, `official:adopt`, `official:check`, `official:place`, `official:rollback`, `official:test` | Site commands |
+| `repos/dapr-cn-site/README.md` | Modify | Replace "not an automatic sync" with the scheduled flow, commands, rules | Operators |
+| `.hagicode/plans/dapr-cn-site-official-translation.yaml` | Add | Plan: one writable target `repos/dapr-cn-site`, schedule | Scheduling |
+| `.hagicode/prompts/dapr-cn-site-official-translation.md` | Add | Run prompt: steps, content rules, forbidden operations | Run session |
+| `scripts/tests/site-translation-plan.test.mjs` | Add | Read-only test of the plan scope and prompt safety rules | Main repository |
+| `package.json` (main) | Modify | `site:plan:test` | Main commands |
+| `README.md` (main) | Modify | Section for the site translation schedule | Operators |
+| `repos/agent-skills`, `repos/docs`, `repos/fork-docs`, `repos/v1.17`, `repos/v1.17_zh`, `repos/v1.19`, `repos/v1.19_zh`, `repos/dapr-cn.github.io` | No planned edit | Docs-version flow is unchanged; `v1.19_zh` is read for the glossary only | None |

@@ -227,3 +227,28 @@ To test the check itself against temporary workspaces:
 ```bash
 pnpm run zh:data:check:test
 ```
+
+## Scheduled site translation (cn.dapr.io)
+
+A second scheduled HAGI Code run translates official Dapr content into the community website, `repos/dapr-cn-site`: the dapr/website pages and the blog.dapr.io posts that have no Chinese version yet, or whose source has changed. Its files are:
+
+- `.hagicode/plans/dapr-cn-site-official-translation.yaml`: the plan. Its only writable target is `repos/dapr-cn-site`; `repos/v1.19_zh` is read-only, for the glossary.
+- `.hagicode/prompts/dapr-cn-site-official-translation.md`: the run prompt, with the steps and the forbidden operations.
+- `repos/dapr-cn-site/official-sync/`: the config, the manifest and the run reports. The commands and content rules are in the "Official Dapr content" section of that repository's `README.md`.
+
+It differs from the docs-version flow above in these ways:
+
+| | Docs-version flow (`repos/vX.Y_zh`) | Site flow (`repos/dapr-cn-site`) |
+|---|---|---|
+| Unit | a Dapr version, with the four skills in order | one scheduled session over the site's backlog |
+| Writes | `translations/` and `translated_content/` of the zh repository | the site's content and its manifest only |
+| Bounds | the engine's batches | `limits.maxItems` (3) and `limits.maxSourceBytes` per run |
+| Gate | `dapr-docs-translation-verify` (`canOpenPr`) | `pnpm run verify` in the site; a failure rolls back the run's own placements |
+| Git | the engine commits only if the profile enables it; upstream PRs need confirmation | one local commit through the HAGI Super Commit session, when the gate passes |
+| Upstream | `dapr/docs` and `dapr/docs-zh` pushes and PRs, each guarded | none |
+
+**No-push rule.** The run never pushes, creates a branch, opens a pull request, deploys, or uses `--no-verify`, `git reset`, `git clean`, `git stash` or `git checkout` in the site repository. Its commit is created without `--need-push`. Publishing is done by a person through the project's protected process. The rule is checked by `site:plan:test`, which fails if the plan gains a second writable target, if the prompt path is missing, or if the prompt's forbidden-operations section no longer names every forbidden operation:
+
+```bash
+pnpm run site:plan:test
+```
