@@ -44,6 +44,16 @@ An official page is data rather than a Markdown body: its content is the front m
 - **WHEN** a blog post source contains a fenced code block
 - **THEN** the translation has the same block with the same code, and only comments may differ
 
+An in-page anchor in a translated post (a link to `#...`) SHALL point to the identifier the site generates for a heading of the translation itself, not to the English slug of the source heading. The check SHALL fail a post whose anchor matches no heading of the draft.
+
+#### Scenario: Anchor to a translated heading
+- **WHEN** a source post links to one of its headings by anchor, and the translation names that heading in Chinese
+- **THEN** the translation's link carries the id the site generates for the Chinese heading, and the check passes
+
+#### Scenario: Anchor matching no heading
+- **WHEN** a translated post links to `#breaking-changes` but has no heading that generates that id
+- **THEN** the check fails and the post is not placed
+
 #### Scenario: Heading sequence differs in a post
 - **WHEN** a translated post's heading level sequence differs from its source
 - **THEN** the check fails and the draft is repaired before placement
