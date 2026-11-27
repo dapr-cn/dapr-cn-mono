@@ -16,7 +16,8 @@
     "docs:verify": "tsx scripts/docs-verify/start-local-docs-verification.ts",
     "docs:build": "tsx scripts/docs-verify/start-local-docs-verification.ts --build",
     "docs:verify:test": "tsx scripts/docs-verify/tests/validate-local-docs-verification.ts",
-    "version:default:test": "node --test scripts/tests/default-version.test.mjs"
+    "version:default:test": "node --test scripts/tests/default-version.test.mjs",
+    "site:plan:test": "node --test scripts/tests/site-translation-plan.test.mjs"
   },
   "license": "MIT",
   "dependencies": {
