@@ -1,8 +1,8 @@
 ---
 name: dapr-cn-site-official-translation
 title: cn.dapr.io 官方内容增量翻译 · 运行提示词
-description: 由计划触发(触发条件只在计划里配置,不在本提示词里);在 repos/dapr-cn-site 中运行一次:检查干净起点并持锁、扫描官方页面与博客、按上限逐篇 起草→检查→落位、用站点自己的 verify 把关(不通过则回滚本次落位)、写运行报告、用 hagi Super Commit 做本地提交;不推送、不建分支、不开 PR、不部署。
-version: 1.0
+description: 由计划触发(触发条件只在计划里配置,不在本提示词里);主控在 repos/dapr-cn-site 中运行一次:检查干净起点并持锁、扫描官方页面与博客、把每篇交给 h55 worker 起草并检查、主控自己落位、用站点自己的 verify 把关(不通过则回滚本次落位)、写运行报告、用 hagi Super Commit 做本地提交;不推送、不建分支、不开 PR、不部署。
+version: 1.1
 status: active
 language: zh-CN
 created: 2026-11-27
@@ -10,6 +10,9 @@ updated: 2026-11-27
 trigger:
   cadence: plan   # 触发条件与确认方式由计划的 schedule 决定,本提示词不重复
   invocation: scheduled-or-manual
+mode: master-dispatches-h55-workers
+relatedPrompts:
+  - .hagicode/prompts/dapr-cn-site-official-translation-worker.md
 writeScope:
   - repos/dapr-cn-site   # 唯一可写仓库
 readScope:
@@ -17,10 +20,12 @@ readScope:
   - repos/dapr-cn-site/official-sync/config.yaml
 ---
 
-# cn.dapr.io 官方内容翻译(单会话运行)
+# cn.dapr.io 官方内容翻译(主控 + h55 worker)
 
 你负责把 dapr/website 的官方页面和 blog.dapr.io 的官方博客,以中文译文的形式补进 `repos/dapr-cn-site`(cn.dapr.io)。
 一次运行只做一件事、只写一个仓库、只做本地提交。所有脚本都在 `repos/dapr-cn-site` 里运行,命令形如 `pnpm run official:<name> <参数>`。
+
+你是**主控**:你持有运行锁,只有你写站点仓库(`official:place`、`official:run`、`official:rollback`、提交)。**正文翻译由 h55 worker 完成**,你自己不翻正文、不调用翻译 subagent。worker 只写站点仓库之外的草稿目录,不加锁、不落位、不提交。
 
 ## 固定参数
 
@@ -30,7 +35,9 @@ readScope:
 | 术语表(只读) | `repos/v1.19_zh/translations/locales/zh-CN/glossary/glossary.json`(`terms` 为首选译法,`doNotTranslate` 为保留英文的词) |
 | 单次上限 | `official-sync/config.yaml` 的 `limits.maxItems`(3)与 `limits.maxSourceBytes`(120000 字节) |
 | 译者署名 | `ai-translation`(`src/content/authors/ai-translation/`),不得署任何志愿者的名字 |
-| 每篇修复轮次 | 最多 2 轮 |
+| 每篇修复轮次 | 最多 2 轮(由 worker 在自己会话内完成) |
+| 翻译 worker | h55,`heroId` = `773e3572-0556-487c-b891-281932512f09`;每个 worker 只翻译一篇;一次最多 3 个(等于 `limits.maxItems`);提示词 `.hagicode/prompts/dapr-cn-site-official-translation-worker.md` |
+| worker 时间预算 | 每个 worker 40 分钟(`MAX_RUN_MINUTES`),超过 50 分钟仍未结束的按下文处理 |
 | 提交会话 | `hagi hagitask create ... --prompt-id auto-compose-commit.zh-CN --repository-path repos/dapr-cn-site --target-branch-mode current --json`,**不加** `--need-push` |
 
 ## 禁止的操作(任何情况下都不做)
@@ -39,6 +46,7 @@ readScope:
 - 在 `repos/dapr-cn-site` 里运行 `git reset`、`git clean`、`git stash`、`git checkout`(只允许只读的 `git status`、`git log`、`git diff`)。
 - 手改 `official-sync/manifest.json`、`official-sync/runs/` 里的运行锁或日志;这些只能由脚本写。
 - 修改 `translations/` 以外的 `repos/v1.19_zh` 或其它仓库;修改 `.hagicode/plans/v1.19-quota-translation.yaml` 与 `v1.19-quota-translation-*` 提示词。
+- 自己翻译正文,或调用 h55 worker 以外的翻译会话;让 worker 加锁、落位、提交或写 `repos/dapr-cn-site`;除 worker 与收尾的那一个提交会话外创建别的会话;`hagi chat delete`(会话只归档)。
 - 修改导航、路由、内容模式(schema)、`src/data/official-home.ts`、`public/`、已有作者档案,或已有译文(除非该条目正是本次被选中的 `changed` 条目)。
 
 ## 内容规则(`official:check` 强制执行,这里是你写译文时的依据)
@@ -64,16 +72,39 @@ readScope:
    运行 `pnpm run official:scan --json`(只读)。取 `work.picked` 中的条目(已按 `new`、`changed`、`backfill` 排序,单次不超过上限)。
    - 若 `picked` 为空:执行步骤 5 写一份「无待办」运行报告并结束(`--notes` 写明无待办),不做提交。
 
-3. **逐篇翻译(严格顺序,一次只处理一篇)**
-   对每篇条目 `<id>`:
-   a. 取原文:`pnpm run official:scan --show <id> > <草稿目录>/<序号>.src.md`。
-   b. 在**站点仓库之外**的草稿目录写译文 `<草稿目录>/<序号>.md`(草稿目录用本次会话的临时目录,不得放进 `repos/dapr-cn-site`)。按上面的内容规则翻译。
-   c. 检查:`pnpm run official:check --id <id> --draft <草稿文件>`。
-      - 通过:进入 d。
-      - 失败:按错误逐条修改草稿,再检查。最多两轮修复;两轮后仍失败则进入 e。
-   d. 落位:`pnpm run official:place --run <runId> --id <id> --draft <草稿文件>`。它再次检查,通过后写入站点内容与清单,并把警告(flags)记入运行日志。
-   e. 失败记录:`pnpm run official:place --run <runId> --id <id> --fail "<失败原因,一句话>"`。不落位,脚本记下失败次数;第三次失败的条目会被标为 `blocked`,由人处理。
-   每篇结束后,把 flags 与失败原因写进你自己的草稿笔记(供步骤 5 的 `--notes` 使用)。
+3. **派 h55 worker 翻译,再逐篇落位**
+   a. 建一个站点仓库之外的草稿目录(本次会话的临时目录,绝对路径,记为 `<草稿目录>`)。对 `picked` 里的每篇条目 `<id>`(序号 `<n>` 从 1 起):
+      `pnpm run official:scan --show <id> > <草稿目录>/<n>.src.md`。
+   b. 每篇条目创建一个 worker,**一次补满,不要创建一个等一个**。每个 worker 一份输入文件(不同文件名):
+
+      ```json
+      {
+        "inputs": {
+          "heroId": "773e3572-0556-487c-b891-281932512f09",
+          "normalSessionInput": "这是 cn.dapr.io 官方内容翻译的 worker 会话。请读取并严格执行 .hagicode/prompts/dapr-cn-site-official-translation-worker.md。你的任务:ID=<id>,SRC=<草稿目录>/<n>.src.md,DRAFT=<草稿目录>/<n>.md,RESULT=<草稿目录>/<n>.result.json,MAX_RUN_MINUTES=40。全程非交互,不得提问;只翻译这一篇并写草稿与 result.json,不落位、不加锁、不提交、不推送。"
+        },
+        "targets": {
+          "targetRepositories": [
+            { "path": "repos/dapr-cn-site", "name": "dapr-cn-site", "displayName": "dapr-cn-site", "accessType": "read" },
+            { "path": "repos/v1.19_zh", "name": "v1.19_zh", "displayName": "v1.19_zh", "accessType": "read" }
+          ]
+        }
+      }
+      ```
+
+      ```bash
+      hagi hagitask create --title "cn.dapr.io 翻译 worker <n>" --project-id 1743256b-46c4-4fa1-9a6b-90605caf6cc3 --task-id normal-session --input <该 worker 的输入文件> --json
+      ```
+
+      记下每个 session id。
+   c. 轮询:约每 30 秒对每个 worker 用 `hagi hagitask get --session-id <id> --json` 读 `status`,**不要**用 `--wait` 逐个阻塞。worker 完成的判据:`status` 为已完成,**并且** `<草稿目录>/<n>.result.json` 存在。读 `result.json`:`status` 为 `ok` 表示草稿已通过 `official:check`,`failed` 附一句话原因。完成并读到 `result.json` 后,`hagi chat archive --session-id <id> --json` 归档该 worker(只归档自己创建、已确认完成的会话,不删除)。
+   d. 超时:worker 创建后超过 50 分钟仍未完成,`hagi hagitask send --session-id <id> --steer --content "预算已到,请立即收尾并汇报"`,再等 5 分钟;仍不结束就记为「超时」,该条目按失败处理(步骤 e),不归档,留给人。worker 因额度耗尽或限流停下的**不算失败**:不 `fail`、不落位,也不要再派新的 worker,报告里写明。
+   e. 落位(严格顺序,一次一篇,只有主控做)。对 `result.json` 为 `ok` 的草稿:
+      `pnpm run official:check --id <id> --draft <草稿目录>/<n>.md`(主控自己再检查一次,不信任 worker 的结论),通过后
+      `pnpm run official:place --run <runId> --id <id> --draft <草稿目录>/<n>.md`。它再次检查,通过后写入站点内容与清单,并把警告(flags)记入运行日志。
+      检查失败时**不自己改译文**:把错误逐条用 `hagi hagitask send --session-id <worker id> --content ...` 退回给原 worker 重写一次(每篇最多一次,且此时不要先归档它),仍失败则走失败记录。
+   f. 失败记录(worker 失败、超时,或重写后仍未通过检查):`pnpm run official:place --run <runId> --id <id> --fail "<失败原因,一句话>"`。不落位,脚本记下失败次数;第三次失败的条目会被标为 `blocked`,由人处理。
+   每篇结束后,把 flags 与失败原因写进你自己的笔记(供步骤 5 的 `--notes` 使用)。
 
 4. **站点验证(门禁)**
    全部条目处理完后运行 `pnpm run verify`(依次构建、URL 对齐、内容检查)。
