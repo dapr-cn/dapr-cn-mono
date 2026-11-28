@@ -1,11 +1,11 @@
 schemaVersion: "1.0"
 type: hagitask
-name: dapr-cn-site 官方内容增量翻译(单会话)
+name: dapr-cn-site 官方内容增量翻译(主控 + h55 worker)
 enabled: true
 icon: lucide:languages
 color: tone-33
 payload:
-  title: dapr-cn-site 官方内容增量翻译(单会话)
+  title: dapr-cn-site 官方内容增量翻译(主控 + h55 worker)
   isDefaultTitle: false
   projectId: 1743256b-46c4-4fa1-9a6b-90605caf6cc3
   targetType: repository
@@ -34,15 +34,17 @@ payload:
     fileInputs:
       normalSessionInput:
         path: .hagicode/prompts/dapr-cn-site-official-translation.md
-        template: 这是 cn.dapr.io 官方内容增量翻译的定时任务。请阅读 {{filepath}} 中的提示词,并严格、完整地执行:在 repos/dapr-cn-site 中按其步骤扫描、翻译、落位、验证、写报告,并做本地提交;不推送、不建分支、不开 PR、不部署。
+        template: 这是 cn.dapr.io 官方内容增量翻译的定时任务。你是主控:请阅读 {{filepath}} 中的提示词,并严格、完整地执行:在 repos/dapr-cn-site 中按其步骤扫描、派 h55 worker 翻译、落位、验证、写报告,并做本地提交;你自己不翻译正文;不推送、不建分支、不开 PR、不部署。
 schedule:
-  mode: quotaReset
-  quotaReset:
-    window: claudeFiveHour
-    minRemainingPercent: 30
-    maxMinutesBeforeReset: 60
-    requireManualConfirmation: true
-    skipConfirmationDuringUnattendedHours: true
+  mode: recurring
+  timeZone: America/Los_Angeles
+  startDate: 2026-11-29
+  timeOfDay: 05:00
+  repeat:
+    rule: weekly
+    weekdays:
+    - wednesday
+    - sunday
 agentPool:
   strategy: random
   agents:
