@@ -8,6 +8,7 @@ repositories:
 - path: "repos/docs"
   url: "https://github.com/dapr-cn/docs.git"
   displayName: "docs"
+  icon: ".hagicode/icons/docs.avif"
   tags: [ content, translation, docs, status-active ]
   status: "active"
   note: "Chinese translation of the Dapr documentation; holds monospecs.yaml; its OpenSpec specs now live in the mono repo under openspec/."
@@ -15,6 +16,7 @@ repositories:
 - path: "repos/agent-skills"
   url: "https://github.com/dapr-cn/agent-skills.git"
   displayName: "agent-skills"
+  icon: ".hagicode/icons/agent-skills.avif"
   tags: [ tooling, agent-skills, translation, status-active ]
   status: "active"
   note: "Agent skills of the organization: dapr-docs-translation, dapr-docs-translate-incremental, dapr-docs-translation-verify, dapr-docs-version-bootstrap, dapr-docs-upstream-pr."
@@ -22,6 +24,7 @@ repositories:
 - path: "repos/fork-docs"
   url: "https://github.com/dapr-cn/fork-docs.git"
   displayName: "fork-docs"
+  icon: ".hagicode/icons/fork-docs.avif"
   tags: [ fork, docs, v1.17, status-active ]
   status: "fork"
   note: "Fork of dapr/docs; default branch v1.17 is kept in sync with upstream."
@@ -29,6 +32,7 @@ repositories:
 - path: "repos/dapr-cn-site"
   url: "https://github.com/dapr-cn/dapr-cn-site.git"
   displayName: "dapr-cn-site"
+  icon: ".hagicode/icons/dapr-cn-site.avif"
   tags: [ site, hugo, status-stale ]
   status: "stale"
   note: "Community website; last push 2025-08-19; deployed to Azure Static Web Apps."
@@ -36,6 +40,7 @@ repositories:
 - path: "repos/dapr-cn.github.io"
   url: "https://github.com/dapr-cn/dapr-cn.github.io.git"
   displayName: "dapr-cn.github.io"
+  icon: ".hagicode/icons/dapr-cn.github.io.avif"
   tags: [ publish, gh-pages, status-stale ]
   status: "stale"
   note: "Published static output of dapr-cn/docs (gh-pages branch); last push 2021-11-13."
@@ -46,6 +51,7 @@ repositories:
 - path: "repos/v1.17"
   url: "https://github.com/dapr/docs.git"
   displayName: "v1.17"
+  icon: ".hagicode/icons/v1.17.avif"
   branch: "v1.17"
   tags: [ data, upstream, source ]
   status: "active"
@@ -54,6 +60,7 @@ repositories:
 - path: "repos/v1.17_zh"
   url: "https://github.com/dapr/docs-zh.git"
   displayName: "v1.17_zh"
+  icon: ".hagicode/icons/v1.17_zh.avif"
   branch: "v1.17_content"
   tags: [ data, zh-official ]
   status: "active"
@@ -62,6 +69,7 @@ repositories:
 - path: "repos/v1.19"
   url: "https://github.com/dapr/docs.git"
   displayName: "v1.19"
+  icon: ".hagicode/icons/v1.19.avif"
   branch: "v1.19"
   tags: [ data, upstream, source ]
   status: "active"
@@ -70,6 +78,7 @@ repositories:
 - path: "repos/v1.19_zh"
   url: "https://github.com/dapr/docs-zh.git"
   displayName: "v1.19_zh"
+  icon: ".hagicode/icons/v1.19_zh.avif"
   branch: "v1.19_content"
   tags: [ data, zh-official ]
   status: "active"
