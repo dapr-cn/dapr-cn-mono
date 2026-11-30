@@ -1,0 +1,34 @@
+{
+  "style": "Flat vector app icon for a software repository, square 1:1, full-bleed: the artwork fills the whole canvas edge to edge, with no rounded corners, no border, no frame, no drop shadow and no device mockup. One bold, simple glyph centred and filling about 60 percent of the canvas, built from thick clean geometric shapes that stay readable at 24 pixels. Background: a smooth deep indigo to near-black gradient (#1a1740 to #0a0a1c) with a soft subtle glow behind the glyph. The glyph uses exactly two tones, the stated accent colour and off-white (#f4f1ea). Same visual language for every icon in the set: minimal, modern, friendly, slightly rounded corners on the shapes. The image contains only the glyph on the background: no text, no letters, no numbers, no watermark, no captions.",
+  "size": 64,
+  "items": {
+    "docs": {
+      "subject": "an open book with a speech bubble containing two strokes and a small hexagon, Chinese translation of documentation",
+      "accent": "#22d3ee"
+    },
+    "agent-skills": {
+      "subject": "a lightning-bolt star badge with a speech bubble corner, translation agent skills",
+      "accent": "#a78bfa"
+    },
+    "fork-docs": {
+      "subject": "an open book with a git fork branch symbol, a forked docs repository",
+      "accent": "#60a5fa"
+    },
+    "dapr-cn-site": {
+      "subject": "a browser window with a globe and a small hexagon, a community website",
+      "accent": "#34d399"
+    },
+    "dapr-cn.github.io": {
+      "subject": "a cloud with an upward arrow and a small browser window, a published static site",
+      "accent": "#fb923c"
+    },
+    "v1.17": {
+      "subject": "a stack of docs pages with a hexagon on top and a git tag label, upstream versioned docs source",
+      "accent": "#60a5fa"
+    },
+    "v1.17_zh": {
+      "subject": "a stack of docs pages with a speech bubble and a small tag label, Chinese translation of versioned docs",
+      "accent": "#f472b6"
+    }
+  }
+}
