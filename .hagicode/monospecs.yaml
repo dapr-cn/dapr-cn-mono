@@ -49,7 +49,7 @@ repositories:
 # `branch` is the branch provisioning clones or switches to; `optional: true` skips the entry
 # instead of failing when its remote or branch is unreachable.
 - path: "repos/v1.17"
-  url: "https://github.com/dapr/docs.git"
+  url: "http://192.168.50.148:30500/dapr/docs.git"
   displayName: "v1.17"
   icon: ".hagicode/icons/v1.17.avif"
   branch: "v1.17"
@@ -67,7 +67,7 @@ repositories:
   note: "Chinese translation data for v1.17; written by zh:data:sync (required)."
 
 - path: "repos/v1.19"
-  url: "https://github.com/dapr/docs.git"
+  url: "http://192.168.50.148:30500/dapr/docs.git"
   displayName: "v1.19"
   icon: ".hagicode/icons/v1.19.avif"
   branch: "v1.19"
