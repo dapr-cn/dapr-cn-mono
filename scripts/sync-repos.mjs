@@ -20,6 +20,11 @@ import path from 'path';
 import process from 'process';
 import { fileURLToPath, pathToFileURL } from 'url';
 import yaml from 'js-yaml';
+import {
+  findUnmatchedOverrideWarnings,
+  loadLocalOverrides,
+  resolveEffectiveUrl,
+} from './lib/monospecs-local-overrides.mjs';
 
 const execFileAsync = promisify(execFile);
 const MONO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -142,11 +147,19 @@ export async function runSync({ configPath = CONFIG_PATH, monoRoot = MONO_ROOT }
     return 1;
   }
 
+  // The committed url is public; a git-ignored local file may redirect it (for example to a LAN mirror).
+  const overrides = await loadLocalOverrides(monoRoot);
+  for (const warning of [...overrides.warnings, ...findUnmatchedOverrideWarnings(overrides, config.repositories)]) {
+    out.error(`warning  ${warning}`);
+  }
+
   let failures = 0;
-  for (const repo of config.repositories) {
+  for (const committed of config.repositories) {
+    const { url, source } = resolveEffectiveUrl(committed, overrides);
+    const repo = { ...committed, url };
     try {
       const { message } = await syncRepo(repo, monoRoot);
-      out.log(message);
+      out.log(source === 'committed' ? message : `${message} [url: ${source}]`);
     } catch (error) {
       failures += 1;
       out.error(`failed   ${repo.displayName ?? repo.path}: ${error.stderr?.trim() || error.message}`);

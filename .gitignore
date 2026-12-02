@@ -5,3 +5,4 @@ node_modules/
 
 # Local deja session-rule export (auto-extracted from agent sessions; not committed)
 .deja/
+.hagicode/monospecs.local.yaml

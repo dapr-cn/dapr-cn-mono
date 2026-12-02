@@ -61,6 +61,20 @@ pnpm run sync:repos
 
 Add a repository by appending an entry to `.hagicode/monospecs.yaml`, then run the sync again.
 
+Committed URLs are the public GitHub URLs. To use a different mirror on one machine (for example a LAN Gitea), create the git-ignored `.hagicode/monospecs.local.yaml`:
+
+```yaml
+version: "1.0"
+urlPrefixRewrite:
+  from: "https://github.com/"
+  to: "http://192.168.50.148:30500/"
+repositories:            # optional per-path exceptions, checked before the prefix rewrite
+  - path: "repos/docs"
+    url: "http://192.168.50.148:30500/dapr-cn/docs.git"
+```
+
+The sync reports `[url: local-prefix]` or `[url: local-path]` for entries that used an override. An invalid local file is reported as a warning and the committed URLs are used.
+
 Two optional fields control provisioning:
 
 - `branch`: the branch to clone or switch to. Without it, the remote's default branch is used.

@@ -6,7 +6,7 @@ version: "1.0"
 
 repositories:
 - path: "repos/docs"
-  url: "http://192.168.50.148:30500/dapr-cn/docs.git"
+  url: "https://github.com/dapr-cn/docs.git"
   displayName: "docs"
   icon: ".hagicode/icons/docs.avif"
   tags: [ content, translation, docs, status-active ]
@@ -14,7 +14,7 @@ repositories:
   note: "Chinese translation of the Dapr documentation; holds monospecs.yaml; its OpenSpec specs now live in the mono repo under openspec/."
 
 - path: "repos/agent-skills"
-  url: "http://192.168.50.148:30500/dapr-cn/agent-skills.git"
+  url: "https://github.com/dapr-cn/agent-skills.git"
   displayName: "agent-skills"
   icon: ".hagicode/icons/agent-skills.avif"
   tags: [ tooling, agent-skills, translation, status-active ]
@@ -22,7 +22,7 @@ repositories:
   note: "Agent skills of the organization: dapr-docs-translation, dapr-docs-translate-incremental, dapr-docs-translation-verify, dapr-docs-version-bootstrap, dapr-docs-upstream-pr."
 
 - path: "repos/fork-docs"
-  url: "http://192.168.50.148:30500/dapr-cn/fork-docs.git"
+  url: "https://github.com/dapr-cn/fork-docs.git"
   displayName: "fork-docs"
   icon: ".hagicode/icons/fork-docs.avif"
   tags: [ fork, docs, v1.17, status-active ]
@@ -30,7 +30,7 @@ repositories:
   note: "Fork of dapr/docs; default branch v1.17 is kept in sync with upstream."
 
 - path: "repos/dapr-cn-site"
-  url: "http://192.168.50.148:30500/dapr-cn/dapr-cn-site.git"
+  url: "https://github.com/dapr-cn/dapr-cn-site.git"
   displayName: "dapr-cn-site"
   icon: ".hagicode/icons/dapr-cn-site.avif"
   tags: [ site, hugo, status-stale ]
@@ -38,7 +38,7 @@ repositories:
   note: "Community website; last push 2025-08-19; deployed to Azure Static Web Apps."
 
 - path: "repos/dapr-cn.github.io"
-  url: "http://192.168.50.148:30500/dapr-cn/dapr-cn.github.io.git"
+  url: "https://github.com/dapr-cn/dapr-cn.github.io.git"
   displayName: "dapr-cn.github.io"
   icon: ".hagicode/icons/dapr-cn.github.io.avif"
   tags: [ publish, gh-pages, status-stale ]
@@ -49,7 +49,7 @@ repositories:
 # `branch` is the branch provisioning clones or switches to; `optional: true` skips the entry
 # instead of failing when its remote or branch is unreachable.
 - path: "repos/v1.17"
-  url: "http://192.168.50.148:30500/dapr/docs.git"
+  url: "https://github.com/dapr/docs.git"
   displayName: "v1.17"
   icon: ".hagicode/icons/v1.17.avif"
   branch: "v1.17"
@@ -58,7 +58,7 @@ repositories:
   note: "Upstream Dapr docs for v1.17; source documents for the zh data sync (required)."
 
 - path: "repos/v1.17_zh"
-  url: "http://192.168.50.148:30500/dapr/docs-zh.git"
+  url: "https://github.com/dapr/docs-zh.git"
   displayName: "v1.17_zh"
   icon: ".hagicode/icons/v1.17_zh.avif"
   branch: "v1.17_content"
@@ -67,7 +67,7 @@ repositories:
   note: "Chinese translation data for v1.17; written by zh:data:sync (required)."
 
 - path: "repos/v1.19"
-  url: "http://192.168.50.148:30500/dapr/docs.git"
+  url: "https://github.com/dapr/docs.git"
   displayName: "v1.19"
   icon: ".hagicode/icons/v1.19.avif"
   branch: "v1.19"
@@ -76,7 +76,7 @@ repositories:
   note: "Upstream Dapr docs for v1.19; source documents for the zh data sync (required)."
 
 - path: "repos/v1.19_zh"
-  url: "http://192.168.50.148:30500/dapr/docs-zh.git"
+  url: "https://github.com/dapr/docs-zh.git"
   displayName: "v1.19_zh"
   icon: ".hagicode/icons/v1.19_zh.avif"
   branch: "v1.19_content"

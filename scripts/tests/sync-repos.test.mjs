@@ -245,3 +245,52 @@ tempTest('runSync exits 0 when the only unreachable entries are optional', async
   const out = { log: () => {}, error: () => {} };
   assert.equal(await runSync({ configPath, monoRoot: mono }, out), 0);
 });
+
+tempTest('runSync clones from the local override URL and reports its source', async (base) => {
+  const remote = makeRemote(base, 'docs');
+  const mono = makeMonoRoot(base);
+  const configPath = path.join(mono, '.hagicode', 'monospecs.yaml');
+  writeFileSync(
+    configPath,
+    ['repositories:', '- path: "repos/prefixed"', '  url: "https://example.invalid/docs.git"', '  displayName: "prefixed"', '- path: "repos/pinned"', '  url: "https://example.invalid/other.git"', '  displayName: "pinned"', ''].join('\n'),
+  );
+  writeFileSync(
+    path.join(mono, '.hagicode', 'monospecs.local.yaml'),
+    [
+      'urlPrefixRewrite:',
+      '  from: "https://example.invalid/"',
+      `  to: "${base}/"`,
+      'repositories:',
+      '- path: "repos/pinned"',
+      `  url: "${remote.bare}"`,
+      '- path: "repos/not-listed"',
+      `  url: "${remote.bare}"`,
+      '',
+    ].join('\n'),
+  );
+
+  const lines = [];
+  const out = { log: (m) => lines.push(m), error: (m) => lines.push(m) };
+  assert.equal(await runSync({ configPath, monoRoot: mono }, out), 0);
+
+  assert.ok(existsSync(path.join(mono, 'repos/prefixed/README.md')), 'prefix rewrite points at the local remote');
+  assert.ok(existsSync(path.join(mono, 'repos/pinned/README.md')), 'per-path override points at the local remote');
+  assert.ok(lines.some((l) => l.includes('prefixed') && l.includes('[url: local-prefix]')));
+  assert.ok(lines.some((l) => l.includes('pinned') && l.includes('[url: local-path]')));
+  assert.ok(lines.some((l) => l.startsWith('warning') && l.includes('repos/not-listed')), 'unmatched entry is warned about');
+  assert.ok(readFileSync(configPath, 'utf8').includes('example.invalid'), 'the committed file is not rewritten');
+});
+
+tempTest('runSync falls back to committed URLs when the local file is invalid', async (base) => {
+  const remote = makeRemote(base, 'docs');
+  const mono = makeMonoRoot(base);
+  const configPath = path.join(mono, '.hagicode', 'monospecs.yaml');
+  writeFileSync(configPath, ['repositories:', '- path: "repos/docs"', `  url: "${remote.bare}"`, ''].join('\n'));
+  writeFileSync(path.join(mono, '.hagicode', 'monospecs.local.yaml'), 'urlPrefixRewrite: [unclosed\n');
+
+  const lines = [];
+  const out = { log: (m) => lines.push(m), error: (m) => lines.push(m) };
+  assert.equal(await runSync({ configPath, monoRoot: mono }, out), 0);
+  assert.ok(existsSync(path.join(mono, 'repos/docs/README.md')));
+  assert.ok(lines.some((l) => l.startsWith('warning') && l.includes('Invalid YAML')));
+});
