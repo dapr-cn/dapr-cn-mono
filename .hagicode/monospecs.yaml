@@ -12,6 +12,8 @@ repositories:
   tags: [ content, translation, docs, status-active ]
   status: "active"
   note: "Chinese translation of the Dapr documentation; holds monospecs.yaml; its OpenSpec specs now live in the mono repo under openspec/."
+  metadata:
+    workflow: "local-hub-source"
 
 - path: "repos/agent-skills"
   url: "https://github.com/dapr-cn/agent-skills.git"
@@ -20,6 +22,8 @@ repositories:
   tags: [ tooling, agent-skills, translation, status-active ]
   status: "active"
   note: "Agent skills of the organization: dapr-docs-translation, dapr-docs-translate-incremental, dapr-docs-translation-verify, dapr-docs-version-bootstrap, dapr-docs-upstream-pr."
+  metadata:
+    workflow: "local-hub-source"
 
 - path: "repos/fork-docs"
   url: "https://github.com/dapr-cn/fork-docs.git"
@@ -28,6 +32,8 @@ repositories:
   tags: [ fork, docs, v1.17, status-active ]
   status: "fork"
   note: "Fork of dapr/docs; default branch v1.17 is kept in sync with upstream."
+  metadata:
+    workflow: "local-hub-source-fork"
 
 - path: "repos/dapr-cn-site"
   url: "https://github.com/dapr-cn/dapr-cn-site.git"
@@ -36,6 +42,8 @@ repositories:
   tags: [ site, hugo, status-stale ]
   status: "stale"
   note: "Community website; last push 2025-08-19; deployed to Azure Static Web Apps."
+  metadata:
+    workflow: "local-hub-source"
 
 - path: "repos/dapr-cn.github.io"
   url: "https://github.com/dapr-cn/dapr-cn.github.io.git"
@@ -44,6 +52,8 @@ repositories:
   tags: [ publish, gh-pages, status-stale ]
   status: "stale"
   note: "Published static output of dapr-cn/docs (gh-pages branch); last push 2021-11-13."
+  metadata:
+    workflow: "local-hub-source"
 
 # Versioned checkouts read and written by the zh data tasks (zh:data:sync, zh:data:repair).
 # `branch` is the branch provisioning clones or switches to; `optional: true` skips the entry
@@ -56,6 +66,8 @@ repositories:
   tags: [ data, upstream, source ]
   status: "active"
   note: "Upstream Dapr docs for v1.17; source documents for the zh data sync (required)."
+  metadata:
+    workflow: "readonly-clone"
 
 - path: "repos/v1.17_zh"
   url: "https://github.com/dapr/docs-zh.git"
@@ -65,6 +77,8 @@ repositories:
   tags: [ data, zh-official ]
   status: "active"
   note: "Chinese translation data for v1.17; written by zh:data:sync (required)."
+  metadata:
+    workflow: "local-hub-source"
 
 - path: "repos/v1.19"
   url: "https://github.com/dapr/docs.git"
@@ -74,6 +88,8 @@ repositories:
   tags: [ data, upstream, source ]
   status: "active"
   note: "Upstream Dapr docs for v1.19; source documents for the zh data sync (required)."
+  metadata:
+    workflow: "readonly-clone"
 
 - path: "repos/v1.19_zh"
   url: "https://github.com/dapr/docs-zh.git"
@@ -83,3 +99,5 @@ repositories:
   tags: [ data, zh-official ]
   status: "active"
   note: "Chinese translation data for v1.19; written by zh:data:sync (required)."
+  metadata:
+    workflow: "local-hub-source"
