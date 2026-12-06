@@ -1,6 +1,6 @@
 # dapr-cn-mono
 
-Management repository for the [dapr-cn](https://github.com/dapr-cn) organization: the Chinese Dapr documentation, its translation skill workflow, the community website and their supporting forks and themes.
+Management repository for the [dapr-cn](https://github.com/dapr-cn) organization: the Chinese Dapr documentation, its translation skill workflow, the community website and their supporting forks.
 
 This repository holds only management files. Each project lives in its own GitHub repository and is cloned into `repos/` (ignored by git).
 
@@ -9,6 +9,8 @@ This repository holds only management files. Each project lives in its own GitHu
 ```
 dapr-cn-mono/
 ├── .hagicode/monospecs.yaml   # list of repositories, their URLs, tags and status
+├── .hagicode/plans/           # scheduled plans
+├── .hagicode/prompts/         # run prompts for those plans
 ├── scripts/sync-repos.mjs     # clone missing repositories, fast-forward clean ones
 ├── scripts/docs-verify/       # docs:verify / docs:build, the local verification site entry
 ├── scripts/lib/default-version.mjs # default Dapr docs version from monospecs (zh:data:*, docs:verify)
@@ -24,9 +26,7 @@ dapr-cn-mono/
 | `repos/docs` | active | Chinese translation of the Dapr documentation |
 | `repos/agent-skills` | active | Agent skills: the `dapr-docs-translation` engine and four orchestration skills |
 | `repos/fork-docs` | fork | Fork of dapr/docs, default branch `v1.17` |
-| `repos/dapr-cn-site` | stale | Community website |
-| `repos/dapr-cn-site-source` | stale | Source-code analysis content |
-| `repos/dapr-cn-site-case` | stale | User case content |
+| `repos/dapr-cn-site` | stale | Community website, built with Astro |
 | `repos/dapr-cn.github.io` | stale | Published output of `dapr-cn/docs` (gh-pages) |
 
 ### Roles under the translation skill
@@ -42,7 +42,7 @@ The Chinese Dapr documentation is translated by the `dapr-docs-translation` skil
 | `repos/agent-skills` | Owns five skills: the `dapr-docs-translation` engine, `dapr-docs-translate-incremental`, `dapr-docs-translation-verify`, `dapr-docs-version-bootstrap` and `dapr-docs-upstream-pr`. Carries no repository facts. |
 | `repos/docs` | Legacy Crowdin-managed content. Not a skill target. |
 | `repos/fork-docs` | Fork of `dapr/docs`, used to open upstream pull requests by hand (see below). |
-| `repos/dapr-cn-site`, `repos/dapr-cn-site-source`, `repos/dapr-cn-site-case` | Community website and its content. Unrelated to translation. |
+| `repos/dapr-cn-site` | Community website, built with Astro. Unrelated to translation; written only by the scheduled site run (see below). |
 | `repos/dapr-cn.github.io` | Stale gh-pages output from 2021. Unrelated to translation. |
 
 ## Usage
