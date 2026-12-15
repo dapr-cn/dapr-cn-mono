@@ -12,8 +12,11 @@ dapr-cn-mono/
 ├── .hagicode/plans/           # scheduled plans
 ├── .hagicode/prompts/         # run prompts for those plans
 ├── scripts/sync-repos.mjs     # clone missing repositories, fast-forward clean ones
+├── scripts/reset-source-repos.mjs # source:reset, realigns repos/vX.Y with origin (discards local work)
+├── scripts/zh-data/           # zh:data:sync and zh:data:repair
 ├── scripts/docs-verify/       # docs:verify / docs:build, the local verification site entry
 ├── scripts/lib/default-version.mjs # default Dapr docs version from monospecs (zh:data:*, docs:verify)
+├── .gitea/workflows/          # sync-main: keeps GitHub's main following the NAS's main
 ├── openspec/                  # OpenSpec specs and changes for all repositories
 ├── package.json
 └── repos/                     # clones (not tracked)
@@ -23,7 +26,7 @@ dapr-cn-mono/
 
 | Path | Status | Purpose |
 |---|---|---|
-| `repos/docs` | active | Chinese translation of the Dapr documentation |
+| `repos/docs` | active | Legacy Crowdin-managed content; not a translation target |
 | `repos/agent-skills` | active | Agent skills: the `dapr-docs-translation` engine and four orchestration skills |
 | `repos/fork-docs` | fork | Fork of dapr/docs, default branch `v1.17` |
 | `repos/dapr-cn-site` | stale | Community website, built with Astro |

@@ -4,7 +4,7 @@ Guidance for agents working in `dapr-cn-mono`. The README is the reference for c
 
 ## What this repository is
 
-A management repository for the Chinese Dapr documentation. It tracks only scripts, `openspec/`, the package files and the tracked files under `.hagicode/` (`monospecs.yaml`, plans, prompts, icons). Every project lives in its own git repository under `repos/`, which this repository ignores. A change inside `repos/<x>` is committed in that repository, never in the mono root, and each of them has its own remote.
+A management repository for the Chinese Dapr documentation. It tracks only scripts, `openspec/`, the package files, the CI workflow under `.gitea/workflows/` and the tracked files under `.hagicode/` (`monospecs.yaml`, plans, prompts, icons). Every project lives in its own git repository under `repos/`, which this repository ignores. A change inside `repos/<x>` is committed in that repository, never in the mono root, and each of them has its own remote.
 
 ## Repositories and what you may write
 
@@ -33,7 +33,7 @@ Use pnpm from the mono root. Options follow the script name **without `--`** (`p
 - `pnpm run sync:repos` clones missing repositories and fast-forwards clean ones; diverged or dirty ones are reported, never modified.
 - `pnpm run zh:data:sync` refreshes `data/source` and the derived data files. `pnpm run zh:data:check` is a read-only check of the data workspace.
 - `pnpm run docs:verify` serves the merged site; `pnpm run docs:build` makes a static build into `repos/<v>_zh/site/tmp/public`. Build needs Hugo extended, Go and PostCSS; `npm ci` in `repos/<v>` provides the last one. The runner sets `NODE_PATH` itself.
-- Translation engine: `node repos/agent-skills/dapr-docs-translation/scripts/tr.mjs <scan|status|adopt|next|check|assemble|finalize|fail|fix-anchors|glossary> --profile repos/<v>_zh/translations/profile.yaml`. See `repos/agent-skills/dapr-docs-translation/references/commands.md`.
+- Translation engine: `node repos/agent-skills/dapr-docs-translation/scripts/tr.mjs <init|scan|status|adopt|next|check|assemble|finalize|fail|fix-anchors|fix-punctuation|triage|requeue|glossary|orphan> --profile repos/<v>_zh/translations/profile.yaml`. See `repos/agent-skills/dapr-docs-translation/references/commands.md`.
 - Skill order per version: `dapr-docs-version-bootstrap` → `dapr-docs-translate-incremental` → `dapr-docs-translation-verify` → `dapr-docs-upstream-pr`. Each `SKILL.md` is the source of its steps.
 
 ## Guarded operations
@@ -53,3 +53,4 @@ Pushes, branch creation and pull requests default to a plan. Execute only with `
 - The `--cacheDir` passed to Hugo must be an absolute path.
 - `docs:build` output is minified, so attributes are unquoted (`id=状态管理-api`); grep for that form, not `id="…"`.
 - State in `repos/<v>_zh/translations/locales/zh-CN/` (`snapshot.json`, `ledger.jsonl`) is append-only history. Change it only through `tr.mjs`.
+- `.hagicode/monospecs.yaml` keeps the public GitHub URLs. A LAN mirror goes in the git-ignored `.hagicode/monospecs.local.yaml`, never in the committed file.
