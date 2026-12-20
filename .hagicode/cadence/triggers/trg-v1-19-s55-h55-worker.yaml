@@ -1,0 +1,24 @@
+"schemaVersion": "1.0"
+"kind": "trigger"
+"id": "trg-v1-19-s55-h55-worker"
+"name": "v1.19 额度窗口增量翻译(s55 主控 → h55 worker)"
+"projectId": "1743256b-46c4-4fa1-9a6b-90605caf6cc3"
+"enabled": true
+"wake":
+  "type": "usageSnapshotUpdated"
+"gates":
+- "type": "quota"
+  "window": "claudeFiveHour"
+  "minRemainingPercent": 30
+  "maxMinutesBeforeReset": 60
+- "type": "manualConfirmation"
+  "timeoutMinutes": 60
+  "skipDuringUnattendedHours": true
+"decider":
+  "mode": "none"
+"fire":
+  "maxPerFiring": 1
+  "overlap": "skip"
+"bindings":
+- "hagiTaskId": "ht-v1-19-s55-h55-worker"
+  "enabled": true

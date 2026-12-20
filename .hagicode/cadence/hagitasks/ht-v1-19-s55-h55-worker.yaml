@@ -1,0 +1,27 @@
+schemaVersion: "1.0"
+id: ht-v1-19-s55-h55-worker
+name: v1.19 额度窗口增量翻译(s55 主控 → h55 worker)
+description: 
+projectId: 1743256b-46c4-4fa1-9a6b-90605caf6cc3
+presetTaskId: normal-session
+presetTaskInput:
+  inputs:
+    heroId: 5de02573-c32b-4c71-b8e7-5cd924415ca9
+  derived: {}
+  fileInputs:
+    normalSessionInput:
+      path: .hagicode/prompts/v1.19-quota-translation-master.md
+      template: 这是 v1.19 增量翻译的定时任务。你是主控:请阅读 {{filepath}} 中的提示词,并严格、完整地执行;翻译交给它指定的 worker 会话,你自己不翻译正文。
+scope:
+  repositories:
+    targetRepositories:
+      mode: explicit
+      items:
+      - path: repos/v1.19_zh
+        accessType: write
+      - path: repos/v1.19
+        accessType: read
+      - path: repos/agent-skills
+        accessType: read
+agent:
+  heroId: 5de02573-c32b-4c71-b8e7-5cd924415ca9
