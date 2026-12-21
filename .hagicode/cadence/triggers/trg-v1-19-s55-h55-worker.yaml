@@ -1,7 +1,7 @@
 "schemaVersion": "1.0"
 "kind": "trigger"
 "id": "trg-v1-19-s55-h55-worker"
-"name": "v1.19 额度窗口增量翻译(s55 主控 → h55 worker)"
+"name": "v1.19 额度窗口增量翻译(s56 主控 → h55 worker)"
 "projectId": "1743256b-46c4-4fa1-9a6b-90605caf6cc3"
 "enabled": true
 "wake":
