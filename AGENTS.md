@@ -38,13 +38,13 @@ Use pnpm from the mono root. Options follow the script name **without `--`** (`p
 
 ## Guarded operations
 
-Pushes, branch creation and pull requests default to a plan. Execute only with `--execute --confirm <hash>` given in that very call; the hash comes from the current plan, and nothing earlier (ledger, env, a past approval) counts. Never force-push. Do not commit, push or open a PR unless the user asks. See `openspec/specs/guarded-operation-confirmation/spec.md`.
+Pushes, branch creation and pull requests default to a plan. Execute only with `--execute --confirm <hash>` given in that very call; the hash comes from the current plan, and nothing earlier (ledger, env, a past approval) counts. Never force-push. Do not commit, push or open a PR unless the user asks. Commits and writes stay inside the profile's `writeScope`.
 
 ## Before you change code
 
 - Mono scripts: `pnpm run docs:verify:test`, `pnpm run zh:data:test`, `pnpm run version:default:test`, `pnpm run sync:repos:test`, `pnpm run zh:data:check:test`, `pnpm run site:plan:test`.
 - Skills: `npm test` in `repos/agent-skills` (it also enforces the Node-built-ins-only rule).
-- A behaviour change that a spec in `openspec/specs/` describes updates that spec in the same change.
+- OpenSpec changes always set `skip_specs: true`; this repository keeps no `openspec/specs/`. Record behaviour agreements in the change's proposal and design (rules in `openspec/config.yaml`).
 - Verify with the real command, not only the unit test: the fake-Hugo tests cannot catch environment problems.
 
 ## Environment traps

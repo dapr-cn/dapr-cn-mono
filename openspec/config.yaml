@@ -1,1 +1,29 @@
 schema: spec-driven
+
+# Injected into `openspec instructions`: context goes into every artifact, rules only into their artifact,
+# operations.*.guidance into apply / archive. Kept in line with the HagiCode mono OpenSpec configuration.
+context: |
+  This is the root of the dapr-cn-mono management repository for the Chinese Dapr documentation. Child repositories live in
+  repos/<name>/ and are not tracked by the root; code changes are made and committed inside the child. openspec/ holds only
+  proposals and specs. The child list is .hagicode/monospecs.yaml. Keep the language the existing specs use.
+  This repository keeps no openspec/specs/: every change uses `skip_specs: true` and carries no spec deltas; behaviour
+  agreements go into the proposal, design and tasks.
+
+rules:
+  proposal:
+    - 'Always set `skip_specs: true` in `.openspec.yaml`; list no Capabilities and create no specs/ folder in the change.'
+    - Record behaviour agreements in the proposal's What Changes and in design.md.
+  design:
+    - Do not repeat the proposal's motivation; record only technical decisions, alternatives and risks.
+  tasks:
+    - Every task states how it is verified; name the child repository it changes as a repos/<name> path.
+    - 'Archive, commit and push are not checkbox tasks; put them in a plain `## Workflow follow-up` list at the end.'
+
+operations:
+  apply:
+    guidance:
+      - Implement, test and document only the selected change; do not archive, sync specs, commit or push unless the user asks.
+      - Install, build and test inside the matching repos/<name> child repository, never at the root.
+  archive:
+    guidance:
+      - Archive only changes that pass validation, have every task checked and declare `skip_specs: true`; openspec/specs/ must stay empty afterwards.
