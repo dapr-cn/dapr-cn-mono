@@ -101,3 +101,13 @@ repositories:
   note: "Chinese translation data for v1.19; written by zh:data:sync (required)."
   metadata:
     workflow: "local-hub-source"
+
+- path: "repos/org-github"
+  url: "https://github.com/dapr-cn/.github.git"
+  displayName: "org-github"
+  icon: ".hagicode/icons/org-github.avif"
+  tags: [ github, organization, profile, status-active ]
+  status: "active"
+  note: "Organization profile shown on github.com/dapr-cn (profile/README.md)."
+  metadata:
+    workflow: "local-hub-source"
