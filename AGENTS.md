@@ -4,7 +4,7 @@ Guidance for agents working in `dapr-cn-mono`. The README is the reference for c
 
 ## What this repository is
 
-A management repository for the Chinese Dapr documentation. It tracks only scripts, `openspec/`, the package files, the CI workflow under `.gitea/workflows/` and the tracked files under `.hagicode/` (`monospecs.yaml`, plans, prompts, icons). Every project lives in its own git repository under `repos/`, which this repository ignores. A change inside `repos/<x>` is committed in that repository, never in the mono root, and each of them has its own remote.
+A management repository for the Chinese Dapr documentation. It tracks only scripts, `openspec/`, the package files, the CI workflow under `.gitea/workflows/` and the tracked files under `.hagicode/` (`monospecs.yaml`, plans, prompts, cadence triggers and hagitasks, icons). Every project lives in its own git repository under `repos/`, which this repository ignores. A change inside `repos/<x>` is committed in that repository, never in the mono root, and each of them has its own remote.
 
 ## Repositories and what you may write
 

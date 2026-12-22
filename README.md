@@ -10,6 +10,7 @@ This repository holds only management files. Each project lives in its own GitHu
 dapr-cn-mono/
 ├── .hagicode/monospecs.yaml   # list of repositories, their URLs, tags and status
 ├── .hagicode/plans/           # scheduled plans
+├── .hagicode/cadence/         # cadence triggers and hagitasks that run some of those plans
 ├── .hagicode/prompts/         # run prompts for those plans
 ├── scripts/sync-repos.mjs     # clone missing repositories, fast-forward clean ones
 ├── scripts/reset-source-repos.mjs # source:reset, realigns repos/vX.Y with origin (discards local work)
