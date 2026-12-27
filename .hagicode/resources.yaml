@@ -1,0 +1,10 @@
+# Shared resources of this repository (`hagi agent resource`).
+version: 1
+resources:
+  # repos/<v>_zh/translations/locales/zh-CN/ (snapshot.json, ledger.jsonl) is append-only: one translation run per version.
+  translation-v1.19:
+    type: exclusive
+    scope: directory
+  translation-v1.17:
+    type: exclusive
+    scope: directory

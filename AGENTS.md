@@ -36,6 +36,8 @@ Use pnpm from the mono root. Options follow the script name **without `--`** (`p
 - Translation engine: `node repos/agent-skills/dapr-docs-translation/scripts/tr.mjs <init|scan|status|adopt|next|check|assemble|finalize|fail|fix-anchors|fix-punctuation|triage|requeue|glossary|orphan> --profile repos/<v>_zh/translations/profile.yaml`. See `repos/agent-skills/dapr-docs-translation/references/commands.md`.
 - Skill order per version: `dapr-docs-version-bootstrap` → `dapr-docs-translate-incremental` → `dapr-docs-translation-verify` → `dapr-docs-upstream-pr`. Each `SKILL.md` is the source of its steps.
 
+Two translation runs on one version would interleave writes to its ledger. From the mono root, hold that version's resource for the whole run (translate or verify): `hagi --base-url http://127.0.0.1:39170 agent resource acquire translation-v1.19` in the background (`translation-v1.17` for v1.17), then `hagi --base-url http://127.0.0.1:39170 agent resource release <leaseId>`. `--base-url` puts sessions from every HagiCode backend in one queue; keep it.
+
 ## Guarded operations
 
 Pushes, branch creation and pull requests default to a plan. Execute only with `--execute --confirm <hash>` given in that very call; the hash comes from the current plan, and nothing earlier (ledger, env, a past approval) counts. Never force-push. Do not commit, push or open a PR unless the user asks. Commits and writes stay inside the profile's `writeScope`.
