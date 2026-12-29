@@ -4,7 +4,7 @@ Guidance for agents working in `dapr-cn-mono`. The README is the reference for c
 
 ## What this repository is
 
-A management repository for the Chinese Dapr documentation. It tracks only scripts, `openspec/`, the package files, the CI workflow under `.gitea/workflows/` and the tracked files under `.hagicode/` (`monospecs.yaml`, plans, prompts, cadence triggers and hagitasks, icons). Every project lives in its own git repository under `repos/`, which this repository ignores. A change inside `repos/<x>` is committed in that repository, never in the mono root, and each of them has its own remote.
+A management repository for the Chinese Dapr documentation. It tracks only scripts, `openspec/`, the package files, the CI workflow under `.gitea/workflows/` and the tracked files under `.hagicode/` (`monospecs.yaml`, `project.yaml`, `resources.yaml`, plans, prompts, cadence triggers and hagitasks, self-evolution skills, icons). Every project lives in its own git repository under `repos/`, which this repository ignores. A change inside `repos/<x>` is committed in that repository, never in the mono root, and each of them has its own remote.
 
 ## Repositories and what you may write
 
@@ -17,6 +17,7 @@ A management repository for the Chinese Dapr documentation. It tracks only scrip
 | `repos/fork-docs` | `dapr-cn/fork-docs` (fork of `dapr/docs`) | Upstream pull requests are prepared here by `dapr-docs-upstream-pr`. Each push and pull request needs its own confirmation. |
 | `repos/dapr-cn-site` | `dapr-cn/dapr-cn-site` | Community website. Written only by the scheduled official-translation run (`.hagicode/plans/dapr-cn-site-official-translation.yaml`), which never pushes. |
 | `repos/docs`, `repos/dapr-cn.github.io` | `dapr-cn/docs`, `dapr-cn/dapr-cn.github.io` | Legacy Crowdin content and stale gh-pages output. Not translation targets. |
+| `repos/org-github` | `dapr-cn/.github` | Organization profile (`profile/README.md`). Not part of the translation flow. |
 
 In a `_zh` repository:
 
@@ -54,5 +55,5 @@ Pushes, branch creation and pull requests default to a plan. Execute only with `
 - `npm ci`/`npm i` may fail with `EALLOWSCRIPTS` because `npm_config_allow_scripts` leaks from the shell: run `env -u npm_config_allow_scripts -u npm_config_local_prefix npm ci`.
 - The `--cacheDir` passed to Hugo must be an absolute path.
 - `docs:build` output is minified, so attributes are unquoted (`id=状态管理-api`); grep for that form, not `id="…"`.
-- State in `repos/<v>_zh/translations/locales/zh-CN/` (`snapshot.json`, `ledger.jsonl`) is append-only history. Change it only through `tr.mjs`.
+- State in `repos/<v>_zh/translations/locales/zh-CN/state/` (`snapshot.json`, `ledger.jsonl`) is append-only history. Change it only through `tr.mjs`.
 - `.hagicode/monospecs.yaml` keeps the public GitHub URLs. A LAN mirror goes in the git-ignored `.hagicode/monospecs.local.yaml`, never in the committed file.

@@ -12,13 +12,16 @@ dapr-cn-mono/
 ├── .hagicode/plans/           # scheduled plans
 ├── .hagicode/cadence/         # cadence triggers and hagitasks that run some of those plans
 ├── .hagicode/prompts/         # run prompts for those plans
+├── .hagicode/resources.yaml   # exclusive per-version translation resources (`hagi agent resource`)
+├── .hagicode/self-evolution-skills/ # traps learned from translation worker runs
 ├── scripts/sync-repos.mjs     # clone missing repositories, fast-forward clean ones
 ├── scripts/reset-source-repos.mjs # source:reset, realigns repos/vX.Y with origin (discards local work)
 ├── scripts/zh-data/           # zh:data:sync and zh:data:repair
+├── scripts/check-zh-data-workspace.mjs # zh:data:check
 ├── scripts/docs-verify/       # docs:verify / docs:build, the local verification site entry
 ├── scripts/lib/default-version.mjs # default Dapr docs version from monospecs (zh:data:*, docs:verify)
 ├── .gitea/workflows/          # sync-main: keeps GitHub's main following the NAS's main
-├── openspec/                  # OpenSpec specs and changes for all repositories
+├── openspec/                  # OpenSpec changes for all repositories (no specs are kept)
 ├── package.json
 └── repos/                     # clones (not tracked)
 ```
@@ -32,6 +35,7 @@ dapr-cn-mono/
 | `repos/fork-docs` | fork | Fork of dapr/docs, default branch `v1.17` |
 | `repos/dapr-cn-site` | stale | Community website, built with Astro |
 | `repos/dapr-cn.github.io` | stale | Published output of `dapr-cn/docs` (gh-pages) |
+| `repos/org-github` | active | `dapr-cn/.github`: the organization profile (`profile/README.md`) |
 
 ### Roles under the translation skill
 
@@ -115,7 +119,7 @@ pnpm run zh:data:repair --repo repos/v1.17_zh --version v1.17 --mode audit
 
 - **Default version.** Without `--version`, `zh:data:sync`, `zh:data:repair` and `docs:verify` use the highest `vX.Y` whose `repos/vX.Y` and `repos/vX.Y_zh` are both registered in `.hagicode/monospecs.yaml` without `optional: true`. The current default is v1.19. Versions compare by number, so v1.9 is older than v1.19. A bootstrapped version is registered as optional, so the default changes only when someone removes `optional: true` from both of its entries. If no version qualifies, the command exits non-zero, names the file and writes nothing; pass `--version vX.Y` to proceed.
 - **Explicit options.** `--version` always wins and never reads monospecs. A repository path that is not given explicitly is derived from the version: `repos/<version>` for the source and `repos/<version>_zh` for the zh repository. An explicit `--source-repo`, `--zh-repo` or `--repo` overrides the derived path.
-- `zh:data:sync` regenerates `sync-status.json`, `source.json`, `glossary.json` and `integrity-report.json` under `repos/<version>_zh/data`. With no arguments, `pnpm run zh:data:sync` does the same as the example from the mono root.
+- `zh:data:sync` regenerates `sync-status.json`, `source.json`, `source-manifest.json`, `glossary.json` and `integrity-report.json` under `repos/<version>_zh/data`. With no arguments, `pnpm run zh:data:sync` does the same as the example from the mono root.
 - `zh:data:test` runs the sync task's test suite, including the default-version cases. `pnpm run version:default:test` runs the tests of the version resolver on its own.
 - `zh:data:repair` audits or repairs the integrity of a zh checkout. Its `--repo` defaults to `repos/<version>_zh` under the mono root, so it needs no `--repo` from there. `--mode audit` only reports; without it the command repairs the checkout and writes files.
 
@@ -251,7 +255,8 @@ pnpm run zh:data:check:test
 A second scheduled HAGI Code run translates official Dapr content into the community website, `repos/dapr-cn-site`: the dapr/website pages and the blog.dapr.io posts that have no Chinese version yet, or whose source has changed. Its files are:
 
 - `.hagicode/plans/dapr-cn-site-official-translation.yaml`: the plan. Its only writable target is `repos/dapr-cn-site`; `repos/v1.19_zh` is read-only, for the glossary.
-- `.hagicode/prompts/dapr-cn-site-official-translation.md`: the run prompt, with the steps and the forbidden operations.
+- `.hagicode/prompts/dapr-cn-site-official-translation.md`: the run prompt, with the steps and the forbidden operations. The run is a master session that hands each item to a worker session.
+- `.hagicode/prompts/dapr-cn-site-official-translation-worker.md`: the prompt of those workers.
 - `repos/dapr-cn-site/official-sync/`: the config, the manifest and the run reports. The commands and content rules are in the "Official Dapr content" section of that repository's `README.md`.
 
 It differs from the docs-version flow above in these ways:
